@@ -309,6 +309,8 @@ export const AlquiaBackendClient = {
     },
     getReceipt: (id: number, options?: { download?: boolean }): Promise<Blob> =>
       apiGetBlob(`/payments/${id}/receipt${options?.download ? "?download=true" : ""}`),
+    getReceiptPdf: (id: number): Promise<Blob> =>
+      apiGetBlob(`/payments/${id}/receipt-pdf`),
     confirm: (id: number): Promise<PaymentResponse> =>
       apiPost<PaymentResponse>(`/payments/${id}/confirm`),
     // El motivo es opcional y viaja en el body; vuelve como `rejectionReason`.
@@ -415,6 +417,8 @@ export const AlquiaBackendClient = {
     },
     getReceipt: (id: number): Promise<Blob> =>
       apiGetBlob(`/tenant/payments/${id}/receipt`, { retry: false }),
+    getReceiptPdf: (id: number): Promise<Blob> =>
+      apiGetBlob(`/tenant/payments/${id}/receipt-pdf`, { retry: false }),
   },
 };
 
