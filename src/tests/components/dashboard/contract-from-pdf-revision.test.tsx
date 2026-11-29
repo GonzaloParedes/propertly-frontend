@@ -323,10 +323,72 @@ describe("cláusulas que no se cargan tal cual", () => {
     expect(crear()).toBeEnabled();
   });
 
-  it("un depósito en otra moneda no se propone como monto: se crea sin depósito o se carga a mano", async () => {
-    await hastaLaRevision(lectura({ "deposit.amount": campo(1000, "LITERAL"), "deposit.currency": campo("USD") }));
+  it("un depósito en dólares sobre un alquiler en pesos se propone tal como se leyó y se crea con cada moneda", async () => {
+    await hastaLaRevision(lectura(
+      { "deposit.amount": campo(1000, "LITERAL", { evidence: [cita(3, "un depósito de USD 1.000")] }), "deposit.currency": campo("USD") },
+      { unsupported: [{ field: "deposit.currency", reason: "DEPOSIT_CURRENCY_DIFFERS", evidence: [cita(3, "un depósito de USD 1.000")] }] }
+    ));
     const deposito = tarjeta("Depósito en garantía");
-    expect(within(deposito).getByText(/moneda distinta a la del alquiler/)).toBeInTheDocument();
+    expect(within(deposito).getByText("US$ 1.000")).toBeInTheDocument();
+    expect(within(deposito).queryByText("No se puede cargar así")).not.toBeInTheDocument();
+    expect(within(deposito).queryByText(/Alquia todavía no carga/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/todavía no carga un depósito en otra moneda/)).not.toBeInTheDocument();
+    expect(within(tarjeta("Alquiler inicial")).getByText("$ 450.000 por mes")).toBeInTheDocument();
+
+    await confirmar("Tipo de propiedad", "Vencimiento");
+    await completarContacto();
+    await userEvent.click(crear());
+
+    await waitFor(() => expect(onComplete).toHaveBeenCalled());
+    expect(mockOnboard.mock.calls[0][0].contract).toMatchObject({ currency: "ARS", depositAmount: 1000, depositCurrency: "USD" });
+    const [, cierre] = importaciones.complete.mock.calls[0];
+    expect(cierre.finalValues).toMatchObject({ "rent.currency": "ARS", "deposit.amount": 1000, "deposit.currency": "USD" });
+  });
+
+  it("el propietario cambia la moneda del depósito con el mismo selector del alta y se manda corregida", async () => {
+    await hastaLaRevision(lectura({ "deposit.amount": campo(1000, "LITERAL"), "deposit.currency": campo("USD") }));
+    await confirmar("Tipo de propiedad", "Vencimiento");
+    await completarContacto();
+    const deposito = tarjeta("Depósito en garantía");
+    await userEvent.click(boton(deposito, "Corregir"));
+    expect(within(deposito).getByLabelText("Moneda del depósito")).toHaveValue("USD");
+    await userEvent.selectOptions(within(deposito).getByLabelText("Moneda del depósito"), "ARS");
+    expect(within(deposito).getByText("$ 1.000")).toBeInTheDocument();
+    await userEvent.click(boton(deposito, "Listo"));
+    await userEvent.click(crear());
+
+    await waitFor(() => expect(onComplete).toHaveBeenCalled());
+    expect(mockOnboard.mock.calls[0][0].contract).toMatchObject({ depositAmount: 1000, depositCurrency: "ARS" });
+    expect(importaciones.complete.mock.calls[0][1].fieldActions["deposit.currency"]).toBe("CORRECTED");
+  });
+
+  it("un depósito sin moneda leída arranca en la del alquiler, queda por revisar y se puede pasar a dólares", async () => {
+    await hastaLaRevision(lectura({ "deposit.amount": campo(450000), "deposit.currency": campo(null, "MISSING") }));
+    const deposito = tarjeta("Depósito en garantía");
+    expect(within(deposito).getByText("$ 450.000")).toBeInTheDocument();
+    expect(within(deposito).getByText("Revisar")).toBeInTheDocument();
+    expect(within(deposito).getByText(/no aclara en qué moneda es el depósito/)).toBeInTheDocument();
+    expect(crear()).toBeDisabled();
+
+    await userEvent.click(boton(deposito, "Corregir"));
+    await userEvent.selectOptions(within(deposito).getByLabelText("Moneda del depósito"), "USD");
+    expect(within(deposito).getByText("US$ 450.000")).toBeInTheDocument();
+    await userEvent.click(boton(deposito, "Listo"));
+    await confirmar("Tipo de propiedad", "Vencimiento");
+    await completarContacto();
+    await userEvent.click(crear());
+
+    await waitFor(() => expect(onComplete).toHaveBeenCalled());
+    expect(mockOnboard.mock.calls[0][0].contract).toMatchObject({ depositAmount: 450000, depositCurrency: "USD" });
+    const [, cierre] = importaciones.complete.mock.calls[0];
+    expect(cierre.finalValues).toMatchObject({ "deposit.currency": "USD" });
+    expect(cierre.fieldActions["deposit.currency"]).toBe("FILLED");
+  });
+
+  it("un depósito pactado de una forma que Alquia no carga explica que sólo registra pesos o dólares", async () => {
+    await hastaLaRevision(lectura({}, { unsupported: [{ field: "deposit.amount", reason: "OTHER", evidence: [cita(3, "dos meses en especie")] }] }));
+    const deposito = tarjeta("Depósito en garantía");
+    expect(within(deposito).getByText("El depósito está pactado de una forma que Alquia todavía no carga: sólo registra depósitos en pesos o en dólares.")).toBeInTheDocument();
     expect(boton(deposito, "Cargarlo a mano")).toBeInTheDocument();
     await userEvent.click(boton(deposito, "Crear sin depósito"));
     expect(within(deposito).getByText(/se crea sin depósito/)).toBeInTheDocument();
@@ -495,6 +557,7 @@ describe("opcionales que el contrato no menciona", () => {
     const deposito = tarjeta("Depósito en garantía");
     await userEvent.type(within(deposito).getByLabelText("Monto del depósito"), "900000");
     expect(within(deposito).getByText("$ 900.000")).toBeInTheDocument();
+    expect(within(deposito).getByLabelText("Moneda del depósito")).toHaveValue("ARS");
   });
 });
 

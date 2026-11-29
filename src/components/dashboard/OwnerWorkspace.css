@@ -583,6 +583,14 @@
    tiene arriba y abajo: se leía como pegado. */
 .owner-wizard:not(.owner-dialog) .owner-wizard-field--amount>span:first-child{margin-right:4px}
 
+/* Moneda del depósito: el prefijo del monto es un select nativo, transparente y encima del
+   símbolo («$ ▾» / «US$ ▾»). Se ve igual que el símbolo de los otros montos, con una flechita. */
+.owner-wizard-moneda{position:relative;display:inline-flex;flex:none;align-items:center;gap:2px;margin-right:4px;border-radius:8px;cursor:pointer}
+.owner-wizard-moneda>svg{color:var(--gris)}
+.owner-wizard-moneda>select{position:absolute;inset:-6px -4px;width:calc(100% + 8px);height:calc(100% + 12px);margin:0;border:0;opacity:0;cursor:pointer;font:inherit}
+.owner-wizard-moneda:hover>svg{color:var(--indigo)}
+.owner-wizard-moneda:has(>select:focus-visible){outline:2px solid var(--indigo);outline-offset:4px}
+
 /* Botón de una tarjeta: no pegado al texto de arriba. */
 .owner-card__copy + .owner-button{margin-top:var(--esp-20)}
 

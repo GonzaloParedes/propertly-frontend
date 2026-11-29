@@ -28,6 +28,7 @@ const PASO_DE_CONTRATO: Record<string, number> = {
   incrementIndexName: 5,
   incrementFrequencyMonths: 5,
   depositAmount: 6,
+  depositCurrency: 6,
   commissionPercent: 6,
   commissionPayer: 6,
   lateFeeMethod: 6,

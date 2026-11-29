@@ -83,7 +83,7 @@ const PAGADOR: Record<string, string> = {
 
 function agregarDeposito(condiciones: Condicion[], contract: ContractResponse, moneda: Currency | undefined) {
   if (!contract.depositAmount) return;
-  condiciones.push({ etiqueta: "Depósito", valor: formatearImporte(contract.depositAmount, moneda) });
+  condiciones.push({ etiqueta: "Depósito", valor: formatearImporte(contract.depositAmount, contract.depositCurrency ?? moneda) });
 }
 
 /** Una línea por garantía: «Garantía» si hay una sola, «Garantía 1», «Garantía 2»… si hay varias. */

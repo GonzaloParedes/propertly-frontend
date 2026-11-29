@@ -16,6 +16,8 @@ export type PunitoriosBorrador = {
 export type OtrasCondiciones = {
   /** Sólo dígitos. */
   deposito: string;
+  /** Moneda del depósito. `null` = sigue la del contrato (se resuelve al armar el pedido y los resúmenes). */
+  monedaDeposito: Currency | null;
   /** Porcentaje, con coma o punto decimal. */
   comision: string;
   quienPagaComision: CommissionPayer | null;
@@ -25,6 +27,7 @@ export type OtrasCondiciones = {
 
 export const SIN_OTRAS_CONDICIONES: OtrasCondiciones = {
   deposito: "",
+  monedaDeposito: null,
   comision: "",
   quienPagaComision: null,
   punitorios: { method: null, value: "", graceDays: "" },
@@ -100,10 +103,21 @@ export function otrasCondicionesValidas(o: OtrasCondiciones): boolean {
   return Object.keys(validarOtrasCondiciones(o)).length === 0 && !hayErrores(validarGarantias(o.garantias));
 }
 
-/** Sólo lo que se cargó: un campo vacío no viaja, porque un cero o un `false` serían un dato que nadie dio. */
-export function armarOtrasCondiciones(o: OtrasCondiciones): Partial<ContractTerms> {
+/** La moneda en que se carga el depósito: la elegida, o la del contrato si no se eligió ninguna. */
+export function monedaDelDeposito(o: OtrasCondiciones, monedaDelContrato: Currency | undefined): Currency {
+  return o.monedaDeposito ?? monedaDelContrato ?? "ARS";
+}
+
+/**
+ * Sólo lo que se cargó: un campo vacío no viaja, porque un cero o un `false` serían un dato que nadie dio.
+ * El depósito viaja siempre con su moneda (el backend la exige con el monto y la rechaza sin él).
+ */
+export function armarOtrasCondiciones(o: OtrasCondiciones, monedaDelContrato: Currency | undefined): Partial<ContractTerms> {
   const terminos: Partial<ContractTerms> = {};
-  if (o.deposito !== "") terminos.depositAmount = Number(o.deposito);
+  if (o.deposito !== "") {
+    terminos.depositAmount = Number(o.deposito);
+    terminos.depositCurrency = monedaDelDeposito(o, monedaDelContrato);
+  }
   if (o.comision !== "") {
     terminos.commissionPercent = numeroDecimal(o.comision);
     if (o.quienPagaComision !== null) terminos.commissionPayer = o.quienPagaComision;
@@ -117,7 +131,7 @@ export function armarOtrasCondiciones(o: OtrasCondiciones): Partial<ContractTerm
   return terminos;
 }
 
-/** El monto en la moneda del alquiler (el depósito no puede ir en otra). Ausente = pesos. */
+/** El monto en la moneda indicada. Ausente = pesos. */
 const MONTO = (n: number, moneda?: Currency) => `${simboloDe(moneda)} ${n.toLocaleString("es-AR")}`;
 const PORCENTAJE = (texto: string) => `${texto.trim().replace(".", ",")} %`;
 
@@ -145,11 +159,14 @@ function textoDeGarantias(cantidad: number): string {
   return `${cantidad} ${cantidad === 1 ? "garantía" : "garantías"}`;
 }
 
-/** Una línea por grupo, para la lista del paso y para la revisión. */
+/**
+ * Una línea por grupo, para la lista del paso y para la revisión. `moneda` es la del contrato: la
+ * usan los punitorios y el depósito que no eligió la suya.
+ */
 export function resumenDeGrupo(o: OtrasCondiciones, grupo: GrupoDeCondiciones, moneda?: Currency): string {
   switch (grupo) {
     case "deposito":
-      return o.deposito === "" ? "Sin cargar" : MONTO(Number(o.deposito), moneda);
+      return o.deposito === "" ? "Sin cargar" : MONTO(Number(o.deposito), monedaDelDeposito(o, moneda));
     case "comision": {
       if (o.comision === "") return "Sin cargar";
       const quien = QUIEN_PAGA.find((q) => q.valor === o.quienPagaComision)?.etiqueta.toLowerCase();
@@ -162,9 +179,9 @@ export function resumenDeGrupo(o: OtrasCondiciones, grupo: GrupoDeCondiciones, m
   }
 }
 
-export function resumenDeOtrasCondiciones(o: OtrasCondiciones): string {
-  const cargados = GRUPOS.filter(({ grupo }) => resumenDeGrupo(o, grupo) !== "Sin cargar");
+export function resumenDeOtrasCondiciones(o: OtrasCondiciones, moneda?: Currency): string {
+  const cargados = GRUPOS.filter(({ grupo }) => resumenDeGrupo(o, grupo, moneda) !== "Sin cargar");
   return cargados.length === 0
     ? "Sin cargar"
-    : cargados.map(({ grupo, titulo }) => `${titulo}: ${resumenDeGrupo(o, grupo)}`).join(" · ");
+    : cargados.map(({ grupo, titulo }) => `${titulo}: ${resumenDeGrupo(o, grupo, moneda)}`).join(" · ");
 }

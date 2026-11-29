@@ -1237,9 +1237,65 @@ describe("asistente de contrato · otras condiciones", () => {
 
     await waitFor(() => expect(mockCrearContrato).toHaveBeenCalled());
     const terminos = terminosEnviados();
-    expect(terminos).toMatchObject({ depositAmount: 900000, commissionPercent: 3.5, commissionPayer: "TENANT" });
+    expect(terminos).toMatchObject({ depositAmount: 900000, depositCurrency: "ARS", commissionPercent: 3.5, commissionPayer: "TENANT" });
     expect(terminos).not.toHaveProperty("lateFeeMethod");
     expect(terminos).not.toHaveProperty("guarantees");
+  });
+
+  describe("moneda del depósito", () => {
+    it("el prefijo del monto es un selector accesible que muestra el símbolo y arranca en la moneda del contrato", async () => {
+      await irAOtrasCondiciones();
+      await abrirGrupo("Depósito");
+      const selector = screen.getByRole("combobox", { name: "Moneda del depósito" });
+      expect(selector).toHaveValue("ARS");
+      expect(within(selector).getByRole("option", { name: "$ — pesos" })).toBeInTheDocument();
+      expect(within(selector).getByRole("option", { name: "US$ — dólares" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /En dólares/ })).not.toBeInTheDocument();
+    });
+
+    it("sin tocar la moneda, manda la del contrato", async () => {
+      mockCrearContrato.mockResolvedValueOnce({ id: 1 } as never);
+      await irAOtrasCondiciones();
+      await abrirGrupo("Depósito");
+      await userEvent.type(screen.getByLabelText("Monto del depósito"), "900000");
+      await seguir();
+      await crear();
+
+      await waitFor(() => expect(mockCrearContrato).toHaveBeenCalled());
+      expect(terminosEnviados()).toMatchObject({ depositAmount: 900000, depositCurrency: "ARS" });
+    });
+
+    it("con US$ elegido, el resumen dice «US$» y el pedido lleva depositCurrency USD", async () => {
+      mockCrearContrato.mockResolvedValueOnce({ id: 1 } as never);
+      await irAOtrasCondiciones();
+      await abrirGrupo("Depósito");
+      await userEvent.type(screen.getByLabelText("Monto del depósito"), "1000");
+      await userEvent.selectOptions(screen.getByRole("combobox", { name: "Moneda del depósito" }), "USD");
+      expect(screen.getByRole("button", { name: /Depósito/ })).toHaveTextContent("US$ 1.000");
+      await seguir();
+
+      expect(screen.getByText("Depósito: US$ 1.000")).toBeInTheDocument();
+      await crear();
+      await waitFor(() => expect(mockCrearContrato).toHaveBeenCalled());
+      const terminos = terminosEnviados();
+      expect(terminos).toMatchObject({ depositAmount: 1000, depositCurrency: "USD" });
+      expect(mockCrearContrato.mock.calls[0][0].contract).not.toHaveProperty("currency");
+    });
+
+    it("sin depósito no manda moneda del depósito, aunque se haya elegido", async () => {
+      mockCrearContrato.mockResolvedValueOnce({ id: 1 } as never);
+      await irAOtrasCondiciones();
+      await abrirGrupo("Depósito");
+      await userEvent.selectOptions(screen.getByRole("combobox", { name: "Moneda del depósito" }), "USD");
+      await abrirGrupo("Comisión");
+      await userEvent.type(screen.getByLabelText("Porcentaje de comisión"), "3");
+      await seguir();
+      await crear();
+
+      await waitFor(() => expect(mockCrearContrato).toHaveBeenCalled());
+      expect(terminosEnviados()).not.toHaveProperty("depositCurrency");
+      expect(terminosEnviados()).not.toHaveProperty("depositAmount");
+    });
   });
 
   it("no deja seguir con una comisión mayor a 100 y marca dónde", async () => {

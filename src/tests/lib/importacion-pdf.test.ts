@@ -334,11 +334,60 @@ describe("cláusulas que no se cargan tal cual", () => {
     expect(pendientesDe(respuesta, {}, { punitorios: "sinPunitorios" }).lista.find((p) => p.id === "punitorios")).toBeUndefined();
   });
 
-  it("un depósito en otra moneda que el alquiler no se propone como monto", () => {
+  it("un depósito en otra moneda que el alquiler se propone tal como se leyó, sin «no se puede»", () => {
+    const respuesta = lectura({
+      "deposit.amount": campo(1000, "LITERAL", { evidence: [cita(3, "un depósito de USD 1.000")] }),
+      "deposit.currency": campo("USD"),
+    }, { unsupported: [{ field: "deposit.currency", reason: "DEPOSIT_CURRENCY_DIFFERS", evidence: [cita(3, "un depósito de USD 1.000")] }] });
+    const { leida, borrador, lista } = pendientesDe(respuesta);
+    expect(borrador.moneda).toBe("ARS");
+    expect(borrador.otras).toMatchObject({ deposito: "1000", monedaDeposito: "USD" });
+    expect(leida.items.deposito).toMatchObject({ estado: "ok", noSePuede: null, presente: true });
+    expect(lista.find((p) => p.id === "deposito")).toBeUndefined();
+  });
+
+  it("DEPOSIT_CURRENCY_DIFFERS no marca el depósito, venga solo o con el campo en la lista", () => {
+    const respuesta = lectura({}, { unsupported: [{ field: "deposit.amount", reason: "DEPOSIT_CURRENCY_DIFFERS", evidence: [] }] });
+    expect(leerResultado(respuesta).items.deposito.noSePuede).toBeNull();
+  });
+
+  it("otra cláusula de depósito sin soporte sigue siendo del depósito, con su motivo", () => {
+    const respuesta = lectura({}, { unsupported: [{ field: "deposit.amount", reason: "OTHER", evidence: [cita(3, "el equivalente a dos meses en especie")] }] });
+    const { leida, lista } = pendientesDe(respuesta);
+    expect(leida.items.deposito).toMatchObject({ estado: "noSePuede", noSePuede: "depositoNoSoportado" });
+    expect(lista.find((p) => p.id === "deposito")).toMatchObject({ razon: "noSePuede", bloqueante: false });
+  });
+
+  it("un depósito leído sin moneda arranca con la del alquiler y queda por revisar", () => {
+    const respuesta = lectura({ "deposit.amount": campo(450000), "deposit.currency": campo(null, "MISSING") });
+    const { leida, borrador, lista } = pendientesDe(respuesta);
+    expect(borrador.otras).toMatchObject({ deposito: "450000", monedaDeposito: null });
+    expect(leida.items.deposito.estado).toBe("revisar");
+    expect(leida.items.deposito.motivos.join(" ")).toMatch(/en qué moneda es el depósito/);
+    expect(lista.find((p) => p.id === "deposito")).toMatchObject({ razon: "revisar" });
+    expect(pendientesDe(respuesta, {}, {}, new Set<ItemId>(["deposito"])).lista.find((p) => p.id === "deposito")).toBeUndefined();
+    expect(armarAlta(borrador, {}, undefined).contract).toMatchObject({ depositAmount: 450000, depositCurrency: "ARS" });
+  });
+
+  it("sin moneda leída, el depósito sigue al alquiler si el propietario lo pasa a dólares", () => {
+    const respuesta = lectura({ "deposit.amount": campo(1000), "deposit.currency": campo(null, "MISSING") });
+    const { borrador } = pendientesDe(respuesta, { moneda: "USD" });
+    expect(armarAlta(borrador, {}, undefined).contract).toMatchObject({ currency: "USD", depositAmount: 1000, depositCurrency: "USD" });
+  });
+
+  it("un depósito leído en dólares conserva su moneda cuando cambia la del alquiler", () => {
     const respuesta = lectura({ "deposit.amount": campo(1000), "deposit.currency": campo("USD") });
-    const { leida, borrador } = pendientesDe(respuesta);
-    expect(leida.items.deposito.noSePuede).toBe("monedaDelDeposito");
-    expect(borrador.otras.deposito).toBe("");
+    const { borrador } = pendientesDe(respuesta, { moneda: "USD" });
+    const pesos = { ...borrador, moneda: "ARS" as const };
+    expect(armarAlta(pesos, {}, undefined).contract).toMatchObject({ currency: "ARS", depositCurrency: "USD" });
+  });
+
+  it("sin depósito no hay moneda del depósito", () => {
+    const { borrador } = pendientesDe(lectura({ "deposit.amount": campo(null, "MISSING"), "deposit.currency": campo("USD") }));
+    expect(borrador.otras.monedaDeposito).toBeNull();
+    const { contract } = armarAlta(borrador, {}, undefined);
+    expect(contract).not.toHaveProperty("depositAmount");
+    expect(contract).not.toHaveProperty("depositCurrency");
   });
 
   it("una cláusula que ningún item reconoce bloquea", () => {
@@ -464,6 +513,12 @@ describe("armarAlta", () => {
     const { contract } = armarAlta(borrador, { punitorios: "sinPunitorios", deposito: "sinDeposito" }, undefined);
     expect(contract).not.toHaveProperty("lateFeeMethod");
     expect(contract).not.toHaveProperty("depositAmount");
+    expect(contract).not.toHaveProperty("depositCurrency");
+  });
+
+  it("un alquiler en pesos con depósito en dólares crea el contrato con la moneda de cada uno", () => {
+    const { borrador } = pendientesDe(lectura({ "deposit.amount": campo(1000), "deposit.currency": campo("USD") }));
+    expect(armarAlta(borrador, {}, undefined).contract).toMatchObject({ currency: "ARS", depositAmount: 1000, depositCurrency: "USD" });
   });
 });
 
@@ -484,6 +539,37 @@ describe("cierre de la lectura", () => {
     expect(cierre.fieldActions["tenant.email"]).toBe("FILLED");
     expect(cierre.fieldActions["rent.initialAmount"]).toBe("UNTOUCHED");
     expect(cierre.finalValues).toMatchObject({ "rent.initialAmount": 450000, "deposit.amount": 500000, "tenant.email": "lucia@correo.com", "rent.dueDay": 10 });
+  });
+
+  it("un depósito en dólares sobre un alquiler en pesos manda deposit.currency, sin corregir lo leído", () => {
+    const leida = leerResultado(lectura({ "deposit.amount": campo(1000, "LITERAL"), "deposit.currency": campo("USD", "LITERAL") }));
+    const cierre = armarCierre(leida, leida.borrador, {}, sinRevisar, 5);
+    expect(cierre.finalValues).toMatchObject({ "rent.currency": "ARS", "deposit.amount": 1000, "deposit.currency": "USD" });
+    expect(cierre.fieldActions["deposit.currency"]).toBe("UNTOUCHED");
+  });
+
+  it("la moneda del depósito corregida, o completada porque no se leyó, lo dice", () => {
+    const leida = leerResultado(lectura({ "deposit.amount": campo(1000), "deposit.currency": campo("USD") }));
+    const corregida = { ...leida.borrador, otras: { ...leida.borrador.otras, monedaDeposito: "ARS" as const } };
+    expect(armarCierre(leida, corregida, {}, sinRevisar, 5).fieldActions["deposit.currency"]).toBe("CORRECTED");
+
+    const sinMoneda = leerResultado(lectura({ "deposit.amount": campo(1000), "deposit.currency": campo(null, "MISSING") }));
+    const cierre = armarCierre(sinMoneda, sinMoneda.borrador, {}, new Set<ItemId>(["deposito"]), 5);
+    expect(cierre.finalValues).toMatchObject({ "deposit.amount": 1000, "deposit.currency": "ARS" });
+    expect(cierre.fieldActions["deposit.currency"]).toBe("FILLED");
+  });
+
+  it("confirmar el depósito confirma también su moneda", () => {
+    const leida = leerResultado(lectura({ "deposit.amount": campo(1000, "INFERRED"), "deposit.currency": campo("USD", "INFERRED") }));
+    const cierre = armarCierre(leida, leida.borrador, {}, new Set<ItemId>(["deposito"]), 5);
+    expect(cierre.fieldActions["deposit.currency"]).toBe("CONFIRMED");
+  });
+
+  it("sin depósito, el cierre no manda moneda del depósito", () => {
+    const leida = leerResultado(lectura({ "deposit.amount": campo(1000), "deposit.currency": campo("USD") }));
+    const cierre = armarCierre(leida, leida.borrador, { deposito: "sinDeposito" }, sinRevisar, 5);
+    expect(cierre.finalValues).not.toHaveProperty("deposit.currency");
+    expect(cierre.fieldActions).not.toHaveProperty("deposit.currency");
   });
 
   it("un dato en revisión que no se tocó queda sin tocar", () => {
@@ -511,6 +597,10 @@ describe("itemsConErrorDelServidor", () => {
     expect(itemsConErrorDelServidor({
       "contract.dueDay": "x", "tenant.new.email": "x", "property.street": "x", "contract.guarantees[0].fullName": "x",
     })).toEqual(["propiedad", "contacto", "vencimiento", "garantias"]);
+  });
+
+  it("un error en la moneda del depósito marca el depósito", () => {
+    expect(itemsConErrorDelServidor({ "contract.depositCurrency": "x" })).toEqual(["deposito"]);
   });
 
   it("una ruta desconocida no marca nada", () => {

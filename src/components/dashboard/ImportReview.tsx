@@ -53,7 +53,7 @@ const METODOS: { valor: MetodoDeActualizacion; etiqueta: string }[] = [
 ];
 
 /** Qué se le explica al propietario de cada cláusula que la app no carga tal cual, y qué puede hacer. */
-function explicacion(item: ItemLeido, moneda: string): string {
+function explicacion(item: ItemLeido): string {
   switch (item.noSePuede) {
     case "variosInquilinos":
       return "El contrato tiene más de un inquilino y Alquia carga uno por contrato. Indique abajo cuál es el inquilino de este contrato.";
@@ -67,10 +67,8 @@ function explicacion(item: ItemLeido, moneda: string): string {
     }
     case "punitorios":
       return "El recargo por atraso depende de una tasa del banco o combina varios cálculos, y Alquia todavía no puede calcularlo.";
-    case "monedaDelDeposito": {
-      const delAlquiler = moneda === "USD" ? "dólares" : "pesos";
-      return `El depósito está en una moneda distinta a la del alquiler (${delAlquiler}), y Alquia todavía no carga un depósito en otra moneda.`;
-    }
+    case "depositoNoSoportado":
+      return "El depósito está pactado de una forma que Alquia todavía no carga: sólo registra depósitos en pesos o en dólares.";
     default:
       return "Hay una cláusula que Alquia todavía no sabe cargar tal como está escrita.";
   }
@@ -305,13 +303,13 @@ function detalleDeInquilino(b: Borrador): string | undefined {
 }
 
 function tarjetaDeInquilino(ctx: Contexto) {
-  const { lectura, b, existentes, moneda, tarjeta, set } = ctx;
+  const { lectura, b, existentes, tarjeta, set } = ctx;
   const item = lectura.items.inquilino;
   const nombreCompleto = `${b.nombre} ${b.apellido}`.trim();
   const usaElExistente = b.inquilinoId !== null;
   return tarjeta("inquilino", usaElExistente ? existentes.inquilino ?? nombreCompleto : nombreCompleto || "Sin cargar", {
     detalle: detalleDeInquilino(b),
-    porQue: item.noSePuede ? explicacion(item, moneda) : undefined,
+    porQue: item.noSePuede ? explicacion(item) : undefined,
     acciones: cargarAMano(ctx, item.noSePuede !== null),
     editor: <div className="owner-wizard-stack">
       {lectura.coincidencias.inquilinoId !== null && (
@@ -347,7 +345,7 @@ function tarjetaDeAlquiler(ctx: Contexto) {
   const { lectura, b, moneda, tarjeta, set } = ctx;
   const item = lectura.items.alquiler;
   return tarjeta("alquiler", b.alquiler ? `${pesos(Number(b.alquiler), moneda)} por mes` : "Sin cargar", {
-    porQue: item.noSePuede ? explicacion(item, moneda) : undefined,
+    porQue: item.noSePuede ? explicacion(item) : undefined,
     acciones: cargarAMano(ctx, item.noSePuede !== null),
     corregible: !item.noSePuede,
     editor: <div className="owner-wizard-stack">
@@ -360,17 +358,17 @@ function tarjetaDeAlquiler(ctx: Contexto) {
   });
 }
 
-function porQueDelVencimiento(item: ItemLeido, pendiente: Pendiente | undefined, moneda: string): string | undefined {
-  if (item.noSePuede) return explicacion(item, moneda);
+function porQueDelVencimiento(item: ItemLeido, pendiente: Pendiente | undefined): string | undefined {
+  if (item.noSePuede) return explicacion(item);
   return pendiente?.razon === "revisar" ? "Tomamos este día como vencimiento: desde el día siguiente la cuota figura como vencida." : undefined;
 }
 
 function tarjetaDeVencimiento(ctx: Contexto) {
-  const { lectura, b, moneda, decisiones, tarjeta, pendientePor, set, onDecision } = ctx;
+  const { lectura, b, decisiones, tarjeta, pendientePor, set, onDecision } = ctx;
   const item = lectura.items.vencimiento;
   const sinSoporte = item.noSePuede !== null;
   return tarjeta("vencimiento", b.dia ? `Día ${b.dia} de cada mes` : "Sin elegir", {
-    porQue: porQueDelVencimiento(item, pendientePor("vencimiento"), moneda),
+    porQue: porQueDelVencimiento(item, pendientePor("vencimiento")),
     detalle: decisiones.vencimiento === "usar28" && item.diaDelContrato ? `El contrato dice día ${item.diaDelContrato}; se carga el 28.` : undefined,
     corregible: !sinSoporte,
     acciones: sinSoporte ? <>
@@ -394,11 +392,11 @@ function tarjetaDePlazo({ b, tarjeta, set }: Contexto) {
 }
 
 function tarjetaDeActualizacion(ctx: Contexto) {
-  const { lectura, b, moneda, tarjeta, set } = ctx;
+  const { lectura, b, tarjeta, set } = ctx;
   const item = lectura.items.actualizacion;
   const esPorcentaje = b.metodo === "FIXED_PERCENTAGE";
   return tarjeta("actualizacion", describirActualizacion(b), {
-    porQue: item.noSePuede ? explicacion(item, moneda) : undefined,
+    porQue: item.noSePuede ? explicacion(item) : undefined,
     corregible: !item.noSePuede,
     acciones: cargarAMano(ctx, item.noSePuede !== null),
     editor: <div className="owner-wizard-stack">
@@ -418,13 +416,13 @@ function tarjetaDeActualizacion(ctx: Contexto) {
 
 /** Depósito, comisión, punitorios y garantías: sólo aparecen si el contrato los trae o el propietario los sumó. */
 function tarjetaOpcional(ctx: Contexto, id: GrupoDeCondiciones, extra: { sinSoporte?: Decision; boton?: string; resultado?: string } = {}) {
-  const { lectura, b, moneda, decisiones, sumados, erroresDelBackend, tarjeta, set, onDecision } = ctx;
+  const { lectura, b, decisiones, sumados, erroresDelBackend, tarjeta, set, onDecision } = ctx;
   const item = lectura.items[id];
   if (!item.presente && !sumados.has(id)) return null;
   const sinSoporte = item.noSePuede !== null;
   const decidido = decisiones[id] !== undefined;
   return tarjeta(id, resumenDeGrupo(b.otras, id, b.moneda), {
-    porQue: sinSoporte ? explicacion(item, moneda) : undefined,
+    porQue: sinSoporte ? explicacion(item) : undefined,
     detalle: sinSoporte && extra.sinSoporte && decidido ? extra.resultado : undefined,
     corregible: !sinSoporte,
     acciones: sinSoporte ? <>
@@ -433,7 +431,7 @@ function tarjetaOpcional(ctx: Contexto, id: GrupoDeCondiciones, extra: { sinSopo
       )}
       <BotonChico onClick={ctx.onManual}>Cargarlo a mano</BotonChico>
     </> : undefined,
-    editor: <div className="owner-wizard-stack"><EditorDeGrupo grupo={id} value={b.otras} onChange={(otras) => set({ otras })} mostrarErrores erroresDelBackend={erroresDelBackend} /></div>,
+    editor: <div className="owner-wizard-stack"><EditorDeGrupo grupo={id} value={b.otras} onChange={(otras) => set({ otras })} monedaDelContrato={b.moneda} mostrarErrores erroresDelBackend={erroresDelBackend} /></div>,
   });
 }
 
@@ -452,17 +450,17 @@ function tarjetaDeGarantias({ lectura, b, sumados, erroresDelBackend, tarjeta, p
   const porCompletar = pendientePor("garantias")?.razon === "falta" && item.motivos.length > 0;
   return tarjeta("garantias", valor, {
     porQue: porCompletar ? item.motivos.join(" ") : undefined,
-    editor: <div className="owner-wizard-stack"><EditorDeGrupo grupo="garantias" value={b.otras} onChange={(otras) => set({ otras })} mostrarErrores erroresDelBackend={erroresDelBackend} /></div>,
+    editor: <div className="owner-wizard-stack"><EditorDeGrupo grupo="garantias" value={b.otras} onChange={(otras) => set({ otras })} monedaDelContrato={b.moneda} mostrarErrores erroresDelBackend={erroresDelBackend} /></div>,
   });
 }
 
 function tarjetaDeOtraClausula(ctx: Contexto) {
-  const { lectura, moneda, decisiones, tarjeta, onDecision } = ctx;
+  const { lectura, decisiones, tarjeta, onDecision } = ctx;
   const item = lectura.items.otro;
   if (!item.presente) return null;
   const descartado = decisiones.otro === "descartar";
   return tarjeta("otro", descartado ? "No se va a cargar" : "No se puede cargar así", {
-    porQue: descartado ? undefined : explicacion(item, moneda),
+    porQue: descartado ? undefined : explicacion(item),
     corregible: false,
     acciones: <>
       <BotonDeDecision
