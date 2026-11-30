@@ -200,6 +200,12 @@ describe("condiciones pactadas", () => {
     expect(screen.getByText("5 % · la paga el inquilino")).toBeInTheDocument();
   });
 
+  it("el depósito se muestra en su moneda aunque el alquiler esté en otra", async () => {
+    await abrir(contrato({ currency: "ARS", depositAmount: 1000, depositCurrency: "USD" }));
+    const tarjeta = within(screen.getByText("Condiciones pactadas").closest(".owner-card") as HTMLElement);
+    expect(tarjeta.getByText("US$ 1.000")).toBeInTheDocument();
+  });
+
   it("sin ninguna condición, la tarjeta no aparece", async () => {
     await abrir();
     expect(screen.queryByText("Condiciones pactadas")).not.toBeInTheDocument();

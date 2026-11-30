@@ -7,7 +7,7 @@ import { errorDeTelefono, soloDigitosTelefono, telefonoValido } from "@/lib/tele
 import { ApiError, AuthExpiredError } from "@/lib/api";
 import { ERROR, copyDeError, idDelContratoActivo, idDelInquilinoExistente } from "@/lib/error-codes";
 import { AlquiaBackendClient } from "@/lib/backend-client";
-import type { ContractDraft, PropertyCategory, PropertyDraft, PropertyRequest, PropertyResponse, TenantRequest, TenantResponse } from "@/lib/backend-types";
+import type { ContractDraft, Currency, PropertyCategory, PropertyDraft, PropertyRequest, PropertyResponse, TenantRequest, TenantResponse } from "@/lib/backend-types";
 import { CATEGORIAS, detallePropiedad } from "@/lib/propiedad";
 import Counter from "@/components/ui/Counter";
 import { Cargando, Spinner } from "@/components/ui/Spinner";
@@ -38,6 +38,9 @@ import { CartelAvisosInquilino } from "@/components/dashboard/AvisosInquilino";
 import { armarOtrasCondiciones, otrasCondicionesValidas, punitoriosCargados, resumenDeOtrasCondiciones, SIN_OTRAS_CONDICIONES, type OtrasCondiciones as Condiciones } from "@/lib/otras-condiciones";
 import { avisoDeCampo, ubicacionDeErrores, type Ubicacion } from "@/lib/errores-de-alta";
 import { AlertaDeError } from "@/components/dashboard/ReportarProblema";
+
+/** El alta a mano no pide moneda del alquiler: el contrato se crea en pesos. */
+const MONEDA_DEL_CONTRATO: Currency = "ARS";
 
 /**
  * El backend distingue cada condición con un `type` estable (RFC 9457): los dos
@@ -321,7 +324,7 @@ function ContractReviewStep({ lists, propiedad, inquilino, rent, dueDay, term, s
     : method === "FIXED_PERCENTAGE" ? `${percentage} % cada ${frequency} meses` : `Según el ${method} · cada ${frequency} meses`;
   // Lo que falta no se muestra con valores a medias («$ por mes · vence el día 1»): se dice que falta.
   const valor = (paso: number, texto: string) => pendientes.includes(paso) ? "Falta completar" : texto;
-  return <><h1>Revise que esté todo bien</h1><p>Si algo no cierra, use «Cambiar» en la sección correspondiente. Recién al crear el contrato se guarda todo junto.</p>{cantidadErrores > 0 && <p className="owner-wizard-alert" role="alert"><Icon name="alert" size={19} />{cantidadErrores === 1 ? "Hay 1 dato para corregir." : `Hay ${cantidadErrores} datos para corregir.`} Use «Cambiar» en cada sección para llegar a ellos.</p>}<Summary rows={[["Propiedad", valor(1, propertyName), () => onCambiar(1)], ["Inquilino", valor(2, tenantName), () => onCambiar(2)], ["Alquiler inicial", valor(3, `$ ${montoConSeparadores(rent)} por mes · vence el día ${dueDay}`), () => onCambiar(3)], ["Plazo", valor(4, `${term} meses · termina el ${fechaDeFin(startDate, term) ?? "—"}`), () => onCambiar(4)], ["Actualización", valor(5, adjustment), () => onCambiar(5)], ["Otras condiciones", valor(6, resumenDeOtrasCondiciones(otras)), () => onCambiar(6)]]} />{pendientes.length > 0 && <FaltaCompletar pendientes={pendientes} onCambiar={onCambiar} />}{conflictSection}{elapsedSection}{pdfSection}{error && <AlertaDeError mensaje={error} />}<CartelAvisosInquilino tieneCorreo={tieneCorreoInquilino} activo={avisarAlInquilino && tieneCorreoInquilino} onChange={onAvisarAlInquilino} /><aside className="owner-wizard-note"><Icon name="trend" />Las próximas cuotas se calculan automáticamente según las condiciones que definió.</aside></>;
+  return <><h1>Revise que esté todo bien</h1><p>Si algo no cierra, use «Cambiar» en la sección correspondiente. Recién al crear el contrato se guarda todo junto.</p>{cantidadErrores > 0 && <p className="owner-wizard-alert" role="alert"><Icon name="alert" size={19} />{cantidadErrores === 1 ? "Hay 1 dato para corregir." : `Hay ${cantidadErrores} datos para corregir.`} Use «Cambiar» en cada sección para llegar a ellos.</p>}<Summary rows={[["Propiedad", valor(1, propertyName), () => onCambiar(1)], ["Inquilino", valor(2, tenantName), () => onCambiar(2)], ["Alquiler inicial", valor(3, `$ ${montoConSeparadores(rent)} por mes · vence el día ${dueDay}`), () => onCambiar(3)], ["Plazo", valor(4, `${term} meses · termina el ${fechaDeFin(startDate, term) ?? "—"}`), () => onCambiar(4)], ["Actualización", valor(5, adjustment), () => onCambiar(5)], ["Otras condiciones", valor(6, resumenDeOtrasCondiciones(otras, MONEDA_DEL_CONTRATO)), () => onCambiar(6)]]} />{pendientes.length > 0 && <FaltaCompletar pendientes={pendientes} onCambiar={onCambiar} />}{conflictSection}{elapsedSection}{pdfSection}{error && <AlertaDeError mensaje={error} />}<CartelAvisosInquilino tieneCorreo={tieneCorreoInquilino} activo={avisarAlInquilino && tieneCorreoInquilino} onChange={onAvisarAlInquilino} /><aside className="owner-wizard-note"><Icon name="trend" />Las próximas cuotas se calculan automáticamente según las condiciones que definió.</aside></>;
 }
 
 /** Lo que impide crear el contrato todavía, con un acceso directo a cada paso. */
@@ -339,7 +342,7 @@ function ContractWizardStep(props: Readonly<{
     3: <ContractRentStep rent={stepProps.rent} dueDay={stepProps.dueDay} erroresBackend={stepProps.erroresBackend} onRentChange={stepProps.onRentChange} onDueDayChange={stepProps.onDueDayChange} />,
     4: <ContractTermStep startDate={stepProps.startDate} term={stepProps.term} isStartDateValid={stepProps.isStartDateValid} erroresBackend={stepProps.erroresBackend} onStartDateChange={stepProps.onStartDateChange} onTermChange={stepProps.onTermChange} />,
     5: <ContractIndexStep method={stepProps.method} percentage={stepProps.percentage} frequency={stepProps.frequency} erroresBackend={stepProps.erroresBackend} onMethodChange={stepProps.onMethodChange} onPercentageChange={stepProps.onPercentageChange} onFrequencyChange={stepProps.onFrequencyChange} />,
-    6: <OtrasCondiciones value={stepProps.otras} onChange={stepProps.onOtrasChange} onSkip={stepProps.onSaltearOtras} mostrarErrores={stepProps.mostrarErroresDeOtras} erroresDelBackend={stepProps.erroresBackend} />,
+    6: <OtrasCondiciones value={stepProps.otras} monedaDelContrato={MONEDA_DEL_CONTRATO} onChange={stepProps.onOtrasChange} onSkip={stepProps.onSaltearOtras} mostrarErrores={stepProps.mostrarErroresDeOtras} erroresDelBackend={stepProps.erroresBackend} />,
   };
   return steps[step] ?? <ContractReviewStep lists={stepProps.lists} propiedad={stepProps.propiedad} inquilino={stepProps.inquilino} rent={stepProps.rent} dueDay={stepProps.dueDay} term={stepProps.term} startDate={stepProps.startDate} method={stepProps.method} percentage={stepProps.percentage} frequency={stepProps.frequency} otras={stepProps.otras} pendientes={stepProps.pendientes} error={stepProps.error} cantidadErrores={stepProps.cantidadErrores} conflictSection={stepProps.conflictSection} elapsedSection={stepProps.elapsedSection} pdfSection={stepProps.pdfSection} avisarAlInquilino={stepProps.avisarAlInquilino} tieneCorreoInquilino={stepProps.tieneCorreoInquilino} onAvisarAlInquilino={stepProps.onAvisarAlInquilino} onCambiar={stepProps.onCambiar} />;
 }
@@ -1477,7 +1480,7 @@ function Asistente({ kind: tipo, onClose, onComplete, onOpenContract, demo = fal
         // exige incrementValue y prohíbe incrementIndexName, INDEX al revés.
         // Mandar los dos, o ninguno, es un 400.
         ...datosDeActualizacion(method, porcentaje),
-        ...armarOtrasCondiciones(otras),
+        ...armarOtrasCondiciones(otras, MONEDA_DEL_CONTRATO),
       },
       elapsed: paidThroughDe(respuestaVigente, mesesPorPagar),
     };

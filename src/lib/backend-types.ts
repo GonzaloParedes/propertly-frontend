@@ -404,6 +404,8 @@ export interface ContractRequest {
   /** Ausente = ARS. El backend no la exige y las cuotas heredan la del contrato. */
   currency?: Currency;
   depositAmount?: number;
+  /** Obligatoria si hay `depositAmount` y prohibida si no lo hay. Independiente de `currency`. */
+  depositCurrency?: Currency;
   /** Hasta tres. Ausente en un contrato sin garantías. */
   guarantees?: GuaranteeRequest[];
   /** 0 a 100. */
@@ -467,6 +469,8 @@ export interface ContractResponse {
   /** Ausente = ARS. El backend no la exige y las cuotas heredan la del contrato. */
   currency?: Currency;
   depositAmount?: number;
+  /** `null` si y sólo si no hay `depositAmount`. */
+  depositCurrency?: Currency | null;
   /** Hasta tres. Ausente en un contrato sin garantías. */
   guarantees?: GuaranteeResponse[];
   /** 0 a 100. */

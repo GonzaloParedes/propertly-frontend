@@ -1,14 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
+import { ChevronDown } from "lucide-react";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import GarantiasSection from "@/components/dashboard/GarantiasSection";
+import type { Currency } from "@/lib/backend-types";
+import { simboloDe } from "@/lib/formato";
 import { hayErrores, validarGarantias } from "@/lib/garantias";
 import {
   GRUPOS,
   METODOS_DE_PUNITORIOS,
   QUIEN_PAGA,
   definicionDeMetodo,
+  monedaDelDeposito,
   resumenDeGrupo,
   soloDecimal,
   validarOtrasCondiciones,
@@ -35,7 +39,7 @@ function delBackend(erroresDelBackend: Record<string, string>, ...campos: string
 export function grupoConErrorDelBackend(grupo: GrupoDeCondiciones, erroresDelBackend: Record<string, string>): boolean {
   switch (grupo) {
     case "deposito":
-      return delBackend(erroresDelBackend, "depositAmount") !== undefined;
+      return delBackend(erroresDelBackend, "depositAmount", "depositCurrency") !== undefined;
     case "comision":
       return delBackend(erroresDelBackend, "commissionPercent", "commissionPayer") !== undefined;
     case "punitorios":
@@ -46,30 +50,51 @@ export function grupoConErrorDelBackend(grupo: GrupoDeCondiciones, erroresDelBac
 }
 
 /**
+ * El prefijo del monto del depósito: se ve como el símbolo de siempre («$» o «US$») con una flechita,
+ * pero es un `<select>` nativo (transparente, encima del símbolo) para que sea accesible y se pueda
+ * operar con teclado y lector de pantalla; las opciones dicen la moneda completa.
+ */
+function SelectorDeMoneda({ value, onChange }: Readonly<{ value: Currency; onChange: (moneda: Currency) => void }>) {
+  return (
+    <span className="owner-wizard-moneda">
+      <span aria-hidden="true">{simboloDe(value)}</span>
+      <ChevronDown size={16} aria-hidden="true" />
+      <select aria-label="Moneda del depósito" value={value} onChange={(event) => onChange(event.target.value as Currency)}>
+        <option value="ARS">$ — pesos</option>
+        <option value="USD">US$ — dólares</option>
+      </select>
+    </span>
+  );
+}
+
+/**
  * Los campos de un grupo de «Otras condiciones». Se usa en el paso a mano y en la revisión del
  * contrato leído desde el PDF: es el mismo formulario, así que lo que se puede cargar es lo mismo.
  */
-export function EditorDeGrupo({ grupo, value, onChange, mostrarErrores, erroresDelBackend }: Readonly<{
+export function EditorDeGrupo({ grupo, value, onChange, monedaDelContrato, mostrarErrores, erroresDelBackend }: Readonly<{
   grupo: GrupoDeCondiciones;
   value: Condiciones;
   onChange: (value: Condiciones) => void;
+  /** Moneda del contrato: la del depósito, mientras no se elija otra. */
+  monedaDelContrato: Currency;
   /** Se intentó seguir: mostrar ya los errores, también los de campos que no se tocaron. */
   mostrarErrores: boolean;
   /** Errores del backend por ruta (`contract.depositAmount`, `contract.guarantees[0].fullName`…). */
   erroresDelBackend: Record<string, string>;
 }>) {
   const errores = validarOtrasCondiciones(value);
+  const idDelMonto = useId();
   const actualizarPunitorios = (cambio: Partial<Condiciones["punitorios"]>) => onChange({ ...value, punitorios: { ...value.punitorios, ...cambio } });
   const aviso = (...campos: string[]) => (delBackend(erroresDelBackend, ...campos) ? "Revise este dato." : undefined);
 
   if (grupo === "deposito") {
     return <>
-      <label className="owner-wizard-field owner-wizard-field--amount">
-        <span>$</span>
-        <input inputMode="numeric" aria-label="Monto del depósito" placeholder="Ej. 900.000" value={conSeparadores(value.deposito)} onChange={(event) => onChange({ ...value, deposito: soloDigitos(event.target.value) })} />
+      <label htmlFor={idDelMonto} className="owner-wizard-field owner-wizard-field--amount">
+        <SelectorDeMoneda value={monedaDelDeposito(value, monedaDelContrato)} onChange={(monedaDeposito) => onChange({ ...value, monedaDeposito })} />
+        <input id={idDelMonto} inputMode="numeric" aria-label="Monto del depósito" placeholder="Ej. 900.000" value={conSeparadores(value.deposito)} onChange={(event) => onChange({ ...value, deposito: soloDigitos(event.target.value) })} />
       </label>
-      <ErrorDeCampo>{aviso("depositAmount")}</ErrorDeCampo>
-      <small className="owner-wizard-help">Lo que el inquilino deja al firmar. Si no hubo, déjelo vacío.</small>
+      <ErrorDeCampo>{aviso("depositAmount", "depositCurrency")}</ErrorDeCampo>
+      <small className="owner-wizard-help">Lo que el inquilino deja al firmar, en pesos o en dólares. Si no hubo, déjelo vacío.</small>
     </>;
   }
 
@@ -145,9 +170,11 @@ export function EditorDeGrupo({ grupo, value, onChange, mostrarErrores, erroresD
  * el formulario nunca sea largo; lo que queda vacío no se manda. «Saltear este paso» sólo aparece
  * mientras no hay nada cargado, porque saltear con datos escritos sería descartarlos en silencio.
  */
-export default function OtrasCondiciones({ value, onChange, onSkip, mostrarErrores, erroresDelBackend }: Readonly<{
+export default function OtrasCondiciones({ value, onChange, onSkip, monedaDelContrato, mostrarErrores, erroresDelBackend }: Readonly<{
   value: Condiciones;
   onChange: (value: Condiciones) => void;
+  /** Moneda del contrato: el depósito la usa mientras no se elija otra. */
+  monedaDelContrato: Currency;
   onSkip: () => void;
   /** Se intentó seguir: mostrar ya los errores, también los de campos que no se tocaron. */
   mostrarErrores: boolean;
@@ -156,7 +183,7 @@ export default function OtrasCondiciones({ value, onChange, onSkip, mostrarError
 }>) {
   const [abierto, setAbierto] = useState<GrupoDeCondiciones | null>(null);
   const errores = validarOtrasCondiciones(value);
-  const hayAlgo = GRUPOS.some(({ grupo }) => resumenDeGrupo(value, grupo) !== "Sin cargar");
+  const hayAlgo = GRUPOS.some(({ grupo }) => resumenDeGrupo(value, grupo, monedaDelContrato) !== "Sin cargar");
   // Un grupo con un error del backend se abre solo: el aviso tiene que verse junto a su campo.
   const conErrorLocal: Record<GrupoDeCondiciones, boolean> = {
     deposito: false,
@@ -171,7 +198,7 @@ export default function OtrasCondiciones({ value, onChange, onSkip, mostrarError
     <p>Todo esto es opcional: lo que deje vacío no se guarda. Puede completarlo ahora o más adelante.</p>
     <div className="owner-wizard-options">
       {GRUPOS.map(({ grupo, titulo }) => {
-        const resumen = resumenDeGrupo(value, grupo);
+        const resumen = resumenDeGrupo(value, grupo, monedaDelContrato);
         const esteAbierto = grupoAbierto === grupo;
         return (
           <div key={grupo} className="owner-wizard-stack">
@@ -181,7 +208,7 @@ export default function OtrasCondiciones({ value, onChange, onSkip, mostrarError
             </button>
             {esteAbierto && <fieldset className="owner-fieldset owner-wizard-stack">
               <legend className="sr-only">{titulo}</legend>
-              <EditorDeGrupo grupo={grupo} value={value} onChange={onChange} mostrarErrores={mostrarErrores} erroresDelBackend={erroresDelBackend} />
+              <EditorDeGrupo grupo={grupo} value={value} onChange={onChange} monedaDelContrato={monedaDelContrato} mostrarErrores={mostrarErrores} erroresDelBackend={erroresDelBackend} />
             </fieldset>}
           </div>
         );
