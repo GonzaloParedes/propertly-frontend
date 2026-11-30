@@ -7,11 +7,12 @@ import { useSearchParams } from "next/navigation";
 import { Check, CircleCheck, Eye, EyeOff, ShieldCheck } from "lucide-react";
 import { ApiError } from "@/lib/api";
 import { AlquiaBackendClient } from "@/lib/backend-client";
+import { copyDeError } from "@/lib/error-codes";
 import { Spinner } from "@/components/ui/Spinner";
 import { ErrorAlert } from "@/components/ui/ErrorAlert";
 
 const TIPS = [
-  "Use al menos 8 caracteres",
+  "Use al menos 10 caracteres",
   "Combine letras, números y símbolos",
   "No comparta su contraseña con nadie",
 ];
@@ -113,8 +114,8 @@ function RestablecerContrasenaForm() {
     setError(null);
 
     const errors: { password?: string; confirm?: string } = {};
-    if (password.length < 8) {
-      errors.password = "La contraseña debe tener al menos 8 caracteres.";
+    if (password.length < 10) {
+      errors.password = "La contraseña debe tener al menos 10 caracteres.";
     }
     if (password !== confirm) {
       errors.confirm = "Las contraseñas no coinciden.";
@@ -133,8 +134,17 @@ function RestablecerContrasenaForm() {
       });
       setSubmitted(true);
     } catch (err) {
-      if (err instanceof ApiError && err.status === 400) {
-        setError("El enlace es inválido o ya expiró. Solicite uno nuevo.");
+      if (err instanceof ApiError) {
+        if (err.fieldErrors && Object.keys(err.fieldErrors).length > 0) {
+          const copy = copyDeError(err, { fallback: "Verifique los datos ingresados." });
+          const porCampo: Record<string, string> = {};
+          for (const campo of Object.keys(err.fieldErrors)) porCampo[campo] = copy;
+          setFieldErrors(porCampo);
+        } else if (err.status === 400) {
+          setError(copyDeError(err, { fallback: "El enlace es inválido o ya expiró. Solicite uno nuevo." }));
+        } else {
+          setError("Ocurrió un error inesperado. Intente nuevamente más tarde.");
+        }
       } else {
         setError("Ocurrió un error inesperado. Intente nuevamente más tarde.");
       }
@@ -162,7 +172,7 @@ function RestablecerContrasenaForm() {
               name="password"
               type={showPassword ? "text" : "password"}
               autoComplete="new-password"
-              placeholder="Mínimo 8 caracteres"
+              placeholder="Mínimo 10 caracteres"
               required
               disabled={isPending}
               value={password}

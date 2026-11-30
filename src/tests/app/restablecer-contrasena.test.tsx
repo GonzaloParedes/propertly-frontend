@@ -81,21 +81,21 @@ describe("con token válido", () => {
 
   it("no llama al backend si la contraseña es demasiado corta", async () => {
     render(<RestablecerContrasenaPage />);
-    await fillAndSubmit({ password: "abc", confirm: "abc" });
+    await fillAndSubmit({ password: "abcdefghi", confirm: "abcdefghi" });
 
     expect(
-      await screen.findByText("La contraseña debe tener al menos 8 caracteres.")
+      await screen.findByText("La contraseña debe tener al menos 10 caracteres.")
     ).toBeInTheDocument();
     expect(mockResetPassword).not.toHaveBeenCalled();
   });
 
   it("asocia cada error a su campo para lectores de pantalla", async () => {
     render(<RestablecerContrasenaPage />);
-    await fillAndSubmit({ password: "abc", confirm: "abcd" });
+    await fillAndSubmit({ password: "abcdefghi", confirm: "abcdefghiz" });
 
     const campo = screen.getByLabelText("Nueva contraseña");
     await waitFor(() => expect(campo).toHaveAttribute("aria-invalid", "true"));
-    expect(campo).toHaveAccessibleDescription("La contraseña debe tener al menos 8 caracteres.");
+    expect(campo).toHaveAccessibleDescription("La contraseña debe tener al menos 10 caracteres.");
     expect(screen.getByLabelText("Confirmar contraseña")).toHaveAccessibleDescription("Las contraseñas no coinciden.");
   });
 
