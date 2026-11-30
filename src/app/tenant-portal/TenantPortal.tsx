@@ -101,14 +101,16 @@ function tonoDeCuotas(estados: FilaCuotaInquilino["estado"][]): "bad" | "info" |
   return "ok";
 }
 
-function CuotaDetalle({ fila, perteneceACondicionesAnteriores, subiendo, viendoComprobante, inputsRef, subirComprobante, verComprobante }: Readonly<{
+function CuotaDetalle({ fila, perteneceACondicionesAnteriores, subiendo, viendoComprobante, descargandoRecibo, inputsRef, subirComprobante, verComprobante, descargarRecibo }: Readonly<{
   fila: FilaCuotaInquilino;
   perteneceACondicionesAnteriores: boolean;
   subiendo: number | null;
   viendoComprobante: number | null;
+  descargandoRecibo: number | null;
   inputsRef: React.MutableRefObject<Record<number, HTMLInputElement | null>>;
   subirComprobante: (invoiceId: number, archivo: File) => Promise<void>;
   verComprobante: (pagoId: number) => Promise<void>;
+  descargarRecibo: (pagoId: number, periodo: string) => Promise<void>;
 }>) {
   return (
     <article className="tenant-cuota">
@@ -137,6 +139,9 @@ function CuotaDetalle({ fila, perteneceACondicionesAnteriores, subiendo, viendoC
         <button type="button" className="tenant-link-boton" disabled={viendoComprobante === fila.pago.id} onClick={() => void verComprobante(fila.pago!.id)}>
           <Icon name="download" size={16} />{viendoComprobante === fila.pago.id ? <><Spinner />Abriendo…</> : "Ver comprobante"}
         </button>
+        {fila.pago.status === "CONFIRMED" && <button type="button" className="tenant-link-boton" disabled={descargandoRecibo === fila.pago.id} onClick={() => void descargarRecibo(fila.pago!.id, fila.periodo)}>
+          <Icon name="receipt" size={16} />{descargandoRecibo === fila.pago.id ? <><Spinner />Generando…</> : "Recibo"}
+        </button>}
       </div>}
       {fila.puedeSubirComprobante && <div className="tenant-cuota__subir">
         <input ref={(el) => { inputsRef.current[fila.invoiceId] = el; }} type="file" className="sr-only" aria-label={`Subir comprobante de ${fila.periodo}`} onChange={(event) => {
@@ -160,6 +165,7 @@ export default function TenantPortal() {
   const [periodoSeleccionado, setPeriodoSeleccionado] = useState<string | null>(null);
   const [subiendo, setSubiendo] = useState<number | null>(null);
   const [viendoComprobante, setViendoComprobante] = useState<number | null>(null);
+  const [descargandoRecibo, setDescargandoRecibo] = useState<number | null>(null);
   const toast = useToast();
   const inputsRef = useRef<Record<number, HTMLInputElement | null>>({});
   const botonesMesRef = useRef<Record<string, HTMLButtonElement | null>>({});
@@ -253,6 +259,23 @@ export default function TenantPortal() {
     finally { setViendoComprobante(null); }
   }
 
+  async function descargarRecibo(pagoId: number, periodo: string) {
+    setDescargandoRecibo(pagoId);
+    try {
+      const blob = await AlquiaBackendClient.tenantPortal.getReceiptPdf(pagoId);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `recibo-${periodo}-${pagoId}.pdf`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      toast.error("No pudimos generar el recibo. Inténtelo de nuevo más tarde.");
+    } finally {
+      setDescargandoRecibo(null);
+    }
+  }
+
   if (estado.fase === "cargando") return <main className="tenant-portal tenant-portal--centrado"><Cargando>Cargando sus cuotas…</Cargando></main>;
   if (estado.fase === "invalido") return <main className="tenant-portal tenant-portal--centrado tenant-portal--access"><section className="tenant-access-state" aria-labelledby="tenant-access-title"><div className="tenant-access-state__brand"><Image src="/logos/lockup.svg" alt="Alquia" width={102} height={36} priority /><span>Portal de inquilinos</span></div><AccessLinkArt /><p className="tenant-access-state__eyebrow">Acceso al portal</p><h1 id="tenant-access-title">Este enlace ya no está disponible</h1><p className="tenant-access-state__description">No pudimos validar este acceso.</p><div className="tenant-access-state__next"><b>¿Qué puede hacer?</b><span>Pídale a su propietario que le envíe un enlace nuevo para ingresar.</span></div></section></main>;
   if (estado.fase === "error") return <main className="tenant-portal tenant-portal--centrado"><div className="tenant-mensaje" role="alert"><Icon name="alert" size={28} /><h1>No pudimos cargar sus cuotas</h1><p>Inténtelo de nuevo más tarde.</p><button type="button" className="tenant-link-boton" onClick={() => void cargarCalendario()}>Reintentar</button></div></main>;
@@ -302,7 +325,7 @@ export default function TenantPortal() {
       </div>
       {mesSeleccionado?.cuotas.length ? <section ref={detalleRef} className="tenant-calendar__detail" aria-label={`Detalle de ${mesSeleccionado.nombre.toLowerCase()} ${anio}`} tabIndex={-1}>
         <div className="tenant-calendar__detail-head"><div><p>{mesSeleccionado.cuotas.length > 1 ? "Detalle de las cuotas" : "Detalle de la cuota"}</p><h3>{mesSeleccionado.nombre} {anio}</h3></div><button type="button" className="tenant-calendar__close" onClick={cerrarDetalle}>Cerrar <span aria-hidden="true">×</span></button></div>
-        <div className="tenant-calendar__invoices">{mesSeleccionado.cuotas.map((fila) => <CuotaDetalle key={fila.invoiceId} fila={fila} perteneceACondicionesAnteriores={fila.estado === "Vencida" && estado.calendar.coverage.slice(1).some((tramo) => fila.periodoISO < tramo.startDate.slice(0, 7))} subiendo={subiendo} viendoComprobante={viendoComprobante} inputsRef={inputsRef} subirComprobante={subirComprobante} verComprobante={verComprobante} />)}</div>
+        <div className="tenant-calendar__invoices">{mesSeleccionado.cuotas.map((fila) => <CuotaDetalle key={fila.invoiceId} fila={fila} perteneceACondicionesAnteriores={fila.estado === "Vencida" && estado.calendar.coverage.slice(1).some((tramo) => fila.periodoISO < tramo.startDate.slice(0, 7))} subiendo={subiendo} viendoComprobante={viendoComprobante} descargandoRecibo={descargandoRecibo} inputsRef={inputsRef} subirComprobante={subirComprobante} verComprobante={verComprobante} descargarRecibo={descargarRecibo} />)}</div>
         {mesSeleccionado.importesPendientes.length > 0 && <section className="tenant-calendar__pending" aria-label="Importes pendientes de confirmación"><p>Importe pendiente de confirmación</p>{mesSeleccionado.importesPendientes.map((importe) => <span key={`${importe.contractId}-${importe.periodoISO}`}>{importe.monto}</span>)}<small>El importe puede cambiar antes de emitirse la cuota.</small></section>}
       </section> : null}
     </section>

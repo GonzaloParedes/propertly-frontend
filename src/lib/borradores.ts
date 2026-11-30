@@ -199,6 +199,8 @@ function sanearOtras(valor: unknown): OtrasCondiciones | null {
   return {
     ...SIN_OTRAS_CONDICIONES,
     deposito,
+    // Los borradores anteriores a la moneda del depósito no la traen: siguen la del contrato.
+    monedaDeposito: elegir(valor.monedaDeposito, ["ARS", "USD"] as const),
     comision,
     quienPagaComision: elegir(valor.quienPagaComision, QUIEN_PAGA),
     punitorios: { method: elegir(valor.punitorios.method, METODOS_DE_PUNITORIOS), value, graceDays },

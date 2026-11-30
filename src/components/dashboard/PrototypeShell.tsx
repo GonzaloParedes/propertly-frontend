@@ -18,7 +18,7 @@ export default function PrototypeShell() {
   return (
     <ThemeProvider>
       <div className="min-h-screen" style={{ background: "var(--superficie)" }}>
-        <DashboardNav activeView={view} tool={tool} onNavigate={navigate} />
+        <DashboardNav activeView={view} tool={tool} onNavigate={navigate} pendientesDemo={3} />
         <Tutorial />
         <ReportarProblema />
         <OwnerWorkspace initialView="inicio" activeView={view} tool={tool} onNavigate={navigate} demo />

@@ -77,12 +77,12 @@
 .owner-nav__link span,.owner-nav__logout span{min-width:0;overflow-wrap:anywhere}
 [data-nav-collapsed] .owner-nav :is(.owner-nav__link,.owner-nav__logout) span:not(.owner-nav__badge){position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
-[data-nav-collapsed] .owner-nav__group{opacity:0;pointer-events:none}
+[data-nav-collapsed] .owner-nav__group{opacity:0;pointer-events:none;overflow:hidden;max-inline-size:0}
 
 
-[data-nav-collapsed] .owner-nav :is(.owner-nav__link,.owner-nav__logout){justify-content:center;gap:0;padding-left:0;padding-right:0}
+[data-nav-collapsed] .owner-nav :is(.owner-nav__link,.owner-nav__logout){position:relative;justify-content:center;gap:0;padding-left:0;padding-right:0}
 
-[data-nav-collapsed] .owner-nav .owner-nav__badge{min-width:10px;width:10px;height:10px;font-size:0;margin-left:2px}
+[data-nav-collapsed] .owner-nav .owner-nav__badge{position:absolute;left:2px;top:9px;bottom:9px;width:3px;min-width:3px;height:auto;border-radius:2px;font-size:0;padding:0;margin-left:0}
 
 
 @media(prefers-reduced-motion:reduce){.owner-nav,.owner-workspace,.owner-nav__link span,.owner-nav__logout span,.owner-nav__group,.owner-nav__brand-lockup,.owner-nav__brand-isotipo{transition:none}}
@@ -582,6 +582,14 @@
 /* El label quedaba a 10 px de su contador, mucho más cerca que de lo que
    tiene arriba y abajo: se leía como pegado. */
 .owner-wizard:not(.owner-dialog) .owner-wizard-field--amount>span:first-child{margin-right:4px}
+
+/* Moneda del depósito: el prefijo del monto es un select nativo, transparente y encima del
+   símbolo («$ ▾» / «US$ ▾»). Se ve igual que el símbolo de los otros montos, con una flechita. */
+.owner-wizard-moneda{position:relative;display:inline-flex;flex:none;align-items:center;gap:2px;margin-right:4px;border-radius:8px;cursor:pointer}
+.owner-wizard-moneda>svg{color:var(--gris)}
+.owner-wizard-moneda>select{position:absolute;inset:-6px -4px;width:calc(100% + 8px);height:calc(100% + 12px);margin:0;border:0;opacity:0;cursor:pointer;font:inherit}
+.owner-wizard-moneda:hover>svg{color:var(--indigo)}
+.owner-wizard-moneda:has(>select:focus-visible){outline:2px solid var(--indigo);outline-offset:4px}
 
 /* Botón de una tarjeta: no pegado al texto de arriba. */
 .owner-card__copy + .owner-button{margin-top:var(--esp-20)}

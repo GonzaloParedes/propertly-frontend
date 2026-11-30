@@ -43,9 +43,10 @@ interface DashboardNavProps {
   activeView?: WorkspaceView;
   tool?: Herramienta;
   onNavigate?: (view: WorkspaceView, tool?: Herramienta) => void;
+  pendientesDemo?: number;
 }
 
-export default function DashboardNav({ activeView, tool, onNavigate }: Readonly<DashboardNavProps>) {
+export default function DashboardNav({ activeView, tool, onNavigate, pendientesDemo }: Readonly<DashboardNavProps>) {
   const pathname = usePathname();
   const { logout, user } = useAuth();
   const { theme } = useTheme();
@@ -62,7 +63,7 @@ export default function DashboardNav({ activeView, tool, onNavigate }: Readonly<
   const [desktopToolsOpen, setDesktopToolsOpen] = useState(() => isCurrent(RUTA_HERRAMIENTAS, "herramientas"));
   const [mobileDisclosure, setMobileDisclosure] = useState<"tools" | "account" | null>(null);
   const accountOpen = mobileDisclosure === "account";
-  const [pendientes, setPendientes] = useState(0);
+  const [pendientes, setPendientes] = useState(pendientesDemo ?? 0);
   // Lo que eligió el usuario en esta sesión; mientras no toque el botón, manda lo guardado.
   // Leerlo con useSyncExternalStore evita el setState dentro de un efecto y el desajuste
   // de hidratación: en el servidor siempre arranca expandido.

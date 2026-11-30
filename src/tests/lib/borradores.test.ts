@@ -77,12 +77,27 @@ describe("serializar y deserializar", () => {
   it("las otras condiciones vuelven completas, con los punitorios y la comisión", () => {
     const otras = {
       deposito: "900000",
+      monedaDeposito: "USD" as const,
       comision: "4,5",
       quienPagaComision: "SHARED" as const,
       punitorios: { method: "PERCENT_PER_DAY" as const, value: "0,5", graceDays: "3" },
       garantias: [],
     };
     expect(deserializar(porElCable(serializar(estado({ otras }))))?.otras).toEqual(otras);
+  });
+
+  it("un borrador anterior a la moneda del depósito carga con la del contrato", () => {
+    const base = porElCable(serializar(estado({ otras: { ...SIN_OTRAS_CONDICIONES, deposito: "900000" } }))) as { otras: Record<string, unknown> };
+    const sinMoneda = { ...base.otras };
+    delete sinMoneda.monedaDeposito;
+    const viejo = deserializar({ ...base, otras: sinMoneda });
+    expect(viejo?.otras.deposito).toBe("900000");
+    expect(viejo?.otras.monedaDeposito).toBeNull();
+  });
+
+  it("una moneda del depósito inválida se toma como la del contrato", () => {
+    const base = porElCable(serializar(estado())) as { otras: Record<string, unknown> };
+    expect(deserializar({ ...base, otras: { ...base.otras, monedaDeposito: "EUR" } })?.otras.monedaDeposito).toBeNull();
   });
 
   it("las garantías no llevan el id de la pantalla y vuelven con ids nuevos y distintos", () => {

@@ -1,3 +1,4 @@
+import { grupoConErrorDelBackend } from "@/components/dashboard/OtrasCondiciones";
 import { garantiaVacia } from "@/lib/garantias";
 import {
   SIN_OTRAS_CONDICIONES,
@@ -36,30 +37,43 @@ describe("numeroDecimal y soloDecimal", () => {
 
 describe("armarOtrasCondiciones", () => {
   it("sin nada cargado no manda nada", () => {
-    expect(armarOtrasCondiciones(SIN_OTRAS_CONDICIONES)).toEqual({});
+    expect(armarOtrasCondiciones(SIN_OTRAS_CONDICIONES, "ARS")).toEqual({});
   });
 
   it("manda sólo los grupos que se cargaron", () => {
-    expect(armarOtrasCondiciones(con({ deposito: "900000" }))).toEqual({ depositAmount: 900000 });
+    expect(armarOtrasCondiciones(con({ deposito: "900000" }), "ARS")).toEqual({ depositAmount: 900000, depositCurrency: "ARS" });
+  });
+
+  it("el depósito sin moneda elegida viaja con la del contrato", () => {
+    expect(armarOtrasCondiciones(con({ deposito: "1000" }), "USD")).toEqual({ depositAmount: 1000, depositCurrency: "USD" });
+  });
+
+  it("el depósito con moneda elegida conserva la suya aunque el contrato sea de otra", () => {
+    expect(armarOtrasCondiciones(con({ deposito: "1000", monedaDeposito: "USD" }), "ARS")).toEqual({ depositAmount: 1000, depositCurrency: "USD" });
+    expect(armarOtrasCondiciones(con({ deposito: "450000", monedaDeposito: "ARS" }), "USD")).toEqual({ depositAmount: 450000, depositCurrency: "ARS" });
+  });
+
+  it("sin monto no viaja la moneda del depósito, aunque se haya elegido", () => {
+    expect(armarOtrasCondiciones(con({ monedaDeposito: "USD" }), "ARS")).toEqual({});
   });
 
   it("la comisión viaja sin quién la paga si no se eligió", () => {
-    expect(armarOtrasCondiciones(con({ comision: "3,5" }))).toEqual({ commissionPercent: 3.5 });
-    expect(armarOtrasCondiciones(con({ comision: "3", quienPagaComision: "SHARED" }))).toEqual({ commissionPercent: 3, commissionPayer: "SHARED" });
+    expect(armarOtrasCondiciones(con({ comision: "3,5" }), "ARS")).toEqual({ commissionPercent: 3.5 });
+    expect(armarOtrasCondiciones(con({ comision: "3", quienPagaComision: "SHARED" }), "ARS")).toEqual({ commissionPercent: 3, commissionPayer: "SHARED" });
   });
 
   it("quién la paga sin porcentaje no viaja", () => {
-    expect(armarOtrasCondiciones(con({ quienPagaComision: "TENANT" }))).toEqual({});
+    expect(armarOtrasCondiciones(con({ quienPagaComision: "TENANT" }), "ARS")).toEqual({});
   });
 
   it("los punitorios viajan con su método y los días de gracia sólo si se cargaron", () => {
-    expect(armarOtrasCondiciones(con({ punitorios: { method: "FIXED_ONCE", value: "20000", graceDays: "" } }))).toEqual({ lateFeeMethod: "FIXED_ONCE", lateFeeValue: 20000 });
-    expect(armarOtrasCondiciones(con({ punitorios: { method: "PERCENT_PER_DAY", value: "0,5", graceDays: "0" } }))).toEqual({ lateFeeMethod: "PERCENT_PER_DAY", lateFeeValue: 0.5, lateFeeGraceDays: 0 });
+    expect(armarOtrasCondiciones(con({ punitorios: { method: "FIXED_ONCE", value: "20000", graceDays: "" } }), "ARS")).toEqual({ lateFeeMethod: "FIXED_ONCE", lateFeeValue: 20000 });
+    expect(armarOtrasCondiciones(con({ punitorios: { method: "PERCENT_PER_DAY", value: "0,5", graceDays: "0" } }), "ARS")).toEqual({ lateFeeMethod: "PERCENT_PER_DAY", lateFeeValue: 0.5, lateFeeGraceDays: 0 });
   });
 
   it("las garantías viajan sólo si hay alguna", () => {
     const garantia = { ...garantiaVacia("SURETY_INSURANCE"), insurerName: " Aseguradora Sur " };
-    expect(armarOtrasCondiciones(con({ garantias: [garantia] }))).toEqual({ guarantees: [{ type: "SURETY_INSURANCE", insurerName: "Aseguradora Sur" }] });
+    expect(armarOtrasCondiciones(con({ garantias: [garantia] }), "ARS")).toEqual({ guarantees: [{ type: "SURETY_INSURANCE", insurerName: "Aseguradora Sur" }] });
   });
 });
 
@@ -103,9 +117,25 @@ describe("resúmenes", () => {
     expect(hayOtrasCondiciones(SIN_OTRAS_CONDICIONES)).toBe(false);
   });
 
+  it("el depósito se resume con su propia moneda, o con la del contrato si no tiene", () => {
+    expect(resumenDeGrupo(con({ deposito: "1000", monedaDeposito: "USD" }), "deposito", "ARS")).toBe("US$ 1.000");
+    expect(resumenDeGrupo(con({ deposito: "1000", monedaDeposito: "ARS" }), "deposito", "USD")).toBe("$ 1.000");
+    expect(resumenDeGrupo(con({ deposito: "1000" }), "deposito", "USD")).toBe("US$ 1.000");
+    expect(resumenDeGrupo(con({ deposito: "1000" }), "deposito")).toBe("$ 1.000");
+    expect(resumenDeOtrasCondiciones(con({ deposito: "1000", monedaDeposito: "USD" }))).toBe("Depósito: US$ 1.000");
+  });
+
   it("junta los grupos cargados en una línea", () => {
     const o = con({ deposito: "900000", comision: "3", quienPagaComision: "TENANT", garantias: [garantiaVacia("PERSONAL")] });
     expect(resumenDeOtrasCondiciones(o)).toBe("Depósito: $ 900.000 · Comisión de la inmobiliaria: 3 % · la paga el inquilino · Garantías: 1 garantía");
     expect(hayOtrasCondiciones(o)).toBe(true);
+  });
+});
+
+describe("grupoConErrorDelBackend", () => {
+  it("un error en el monto o en la moneda del depósito marca el depósito", () => {
+    expect(grupoConErrorDelBackend("deposito", { "contract.depositAmount": "x" })).toBe(true);
+    expect(grupoConErrorDelBackend("deposito", { "contract.depositCurrency": "x" })).toBe(true);
+    expect(grupoConErrorDelBackend("deposito", { "contract.commissionPercent": "x" })).toBe(false);
   });
 });

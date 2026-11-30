@@ -226,6 +226,18 @@ describe("condicionesComerciales", () => {
     expect(enDolares[0]).toEqual({ etiqueta: "Moneda", valor: "Dólares (USD)" });
     expect(enDolares[1].valor).toContain("US$ 1.200");
   });
+
+  it("el depósito se muestra en su propia moneda, no en la del alquiler", () => {
+    const c = condicionesComerciales({ ...CONTRATO, currency: "ARS", depositAmount: 1000, depositCurrency: "USD" });
+    expect(c).toEqual([{ etiqueta: "Depósito", valor: "US$ 1.000" }]);
+    const alReves = condicionesComerciales({ ...CONTRATO, currency: "USD", depositAmount: 450000, depositCurrency: "ARS" });
+    expect(alReves.find((x) => x.etiqueta === "Depósito")?.valor).toBe("$ 450.000");
+  });
+
+  it("un contrato sin moneda de depósito (respuesta vieja) usa la del contrato", () => {
+    const c = condicionesComerciales({ ...CONTRATO, currency: "USD", depositAmount: 1200, depositCurrency: null });
+    expect(c.find((x) => x.etiqueta === "Depósito")?.valor).toBe("US$ 1.200");
+  });
 });
 
 // --- Historial ---

@@ -981,6 +981,7 @@ type CollectionHandlers = Readonly<{
   onLateFee: (item: FilaCobranza) => void;
   onViewReceipt: (paymentId: number) => void | Promise<unknown>;
   onSettlement: (item: FilaCobranza) => void | Promise<unknown>;
+  onReceipt: (item: FilaCobranza) => void | Promise<unknown>;
   onRegisterPayment: (item: FilaCobranza) => void;
 }>;
 
@@ -1013,7 +1014,7 @@ function PrimaryCollectionAction({ item, isBusy, onReview, onConfirm, onViewRece
 }
 
 /** Lo que va al menú «⋯»: lo que no es la acción principal de la cuota. */
-function menuActionsOf({ item, isBusy, canAdjust, onAdjust, onLateFee, onSettlement }: CollectionActionProps): AccionDelMenu[] {
+function menuActionsOf({ item, isBusy, canAdjust, onAdjust, onLateFee, onSettlement, onReceipt }: CollectionActionProps): AccionDelMenu[] {
   const actions: AccionDelMenu[] = [];
   if (item.accion === "confirmar") {
     actions.push({ clave: "ajustar", texto: "Ajustar importe", deshabilitada: isBusy || !canAdjust, alElegir: () => onAdjust(item) });
@@ -1023,6 +1024,7 @@ function menuActionsOf({ item, isBusy, canAdjust, onAdjust, onLateFee, onSettlem
   }
   if (puedeEmitirLiquidacionDeFila(item)) {
     actions.push({ clave: "liquidacion", texto: "Liquidación", alElegir: () => onSettlement(item) });
+    actions.push({ clave: "recibo", texto: "Recibo", alElegir: () => onReceipt(item) });
   }
   return actions;
 }
@@ -2805,6 +2807,21 @@ export default function OwnerWorkspace({ initialView, activeView, onNavigate, to
     }
   }
 
+  async function descargarReciboDeCuota(fila: FilaCobranza) {
+    if (demo || !fila.pagoConfirmado) return;
+    try {
+      const blob = await AlquiaBackendClient.payments.getReceiptPdf(fila.pagoConfirmado.id);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `recibo-${fila.periodo}-${fila.pagoConfirmado.id}.pdf`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      toast.error("No se pudo generar el recibo. Vuelva a intentarlo.");
+    }
+  }
+
   function revisarPago(fila: FilaCobranza) {
     setErrorAccion(null);
     setEnRevision(fila);
@@ -3225,7 +3242,7 @@ export default function OwnerWorkspace({ initialView, activeView, onNavigate, to
   const viewContent: Record<OwnerView, React.ReactNode> = {
     propiedades: <PropertiesView propiedades={propiedades} propiedadesError={propiedadesError} sinDatoDeContrato={sinDatoDeContrato} query={query} ciudades={ciudades} dorms={dorms} extras={extras} estado={estado} panelAbierto={panelAbierto} setQuery={setQuery} setCiudades={setCiudades} setDorms={setDorms} setExtras={setExtras} setEstado={setEstado} onPanelOpenChange={setPanelAbierto} onCreateProperty={() => void nuevaPropiedad()} onOpenProperty={(propertyId) => openDetail("property", propertyId)} borradores={borradoresDePropiedad} onResumeDraft={retomarBorradorDePropiedad} onDiscardDraft={setDescartandoBorradorDePropiedad} />,
     contratos: <ContractsView contracts={listaContratos} hasError={contratosError} filter={filtroContrato} onFilterChange={setFiltroContrato} onCreateContract={() => void nuevoContrato()} borradores={borradoresDeContratos} onResumeDraft={retomarBorrador} onDiscardDraft={setDescartandoBorrador} onOpenContract={(contract) => { const id = demo ? CLAVES_CONTRATO_DEMO[contract.id - 1] : String(contract.id); openDetail("contract", id); }} />,
-    cobranzas: <CollectionsView collections={cobranzas} hasError={cobranzasError} filter={filtroCobranza} onFilterChange={setFiltroCobranza} isBusy={accionEnCurso} canAdjust={!demo} onReview={revisarPago} onConfirm={pedirConfirmacion} onAdjust={prepararAjuste} onViewReceipt={(paymentId) => void verComprobante(paymentId)} onSettlement={descargarLiquidacionDeCuota} onLateFee={abrirRecargo} onRegisterPayment={registrarPago} onCreateContract={() => void nuevoContrato()} />,
+    cobranzas: <CollectionsView collections={cobranzas} hasError={cobranzasError} filter={filtroCobranza} onFilterChange={setFiltroCobranza} isBusy={accionEnCurso} canAdjust={!demo} onReview={revisarPago} onConfirm={pedirConfirmacion} onAdjust={prepararAjuste} onViewReceipt={(paymentId) => void verComprobante(paymentId)} onSettlement={descargarLiquidacionDeCuota} onReceipt={descargarReciboDeCuota} onLateFee={abrirRecargo} onRegisterPayment={registrarPago} onCreateContract={() => void nuevoContrato()} />,
     inquilinos: <TenantsView tenants={inquilinos} hasError={inquilinosError} onCreateTenant={() => beginCreation("tenant")} onCreateContract={() => void nuevoContrato()} onOpenTenant={(tenantId) => openDetail("tenant", String(tenantId))} />,
     herramientas: <Herramientas key={tool} demo={demo} tool={tool} onBack={volverALasHerramientas(tool, onNavigate)} />,
     configuracion: <SettingsView reminderSettings={recordatorios} hasReminderError={recordatoriosConError} account={cuenta} canEditAccount={Boolean(user)} onEditReminders={editarRecordatorios} onEditAccount={editarCuenta} />,

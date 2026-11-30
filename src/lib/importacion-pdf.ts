@@ -160,7 +160,7 @@ export type MotivoNoSePuede =
   | "indice"
   | "diaMayorA28"
   | "punitorios"
-  | "monedaDelDeposito"
+  | "depositoNoSoportado"
   | "otro";
 
 export interface ItemLeido {
@@ -244,6 +244,7 @@ const MOTIVOS: Record<string, string> = {
 };
 
 const MOTIVO_DE_GARANTIAS = "Las garantías se leyeron del contrato: confirme que son las correctas. Se guardan con el contrato al crearlo.";
+const MOTIVO_DE_DEPOSITO_SIN_MONEDA = "El contrato no aclara en qué moneda es el depósito. Se propone la del alquiler: confirme si es en pesos o en dólares.";
 const MOTIVO_DE_GARANTE_SIN_DATOS = "El contrato menciona un garante, pero no pudimos leer sus datos. Cárguelos acá.";
 
 const motivoDelTope = (leidas: number) =>
@@ -330,6 +331,12 @@ function actualizacionDe(campos: Campos): Pick<Borrador, "metodo" | "valorDeActu
   return { metodo: null, valorDeActualizacion: "" };
 }
 
+/** La moneda que dijo la lectura para el depósito: sólo cuenta si es una que Alquia carga. */
+function monedaLeidaDelDeposito(campos: Campos): Currency | null {
+  const moneda = valorDe(campos, "deposit.currency");
+  return moneda === "ARS" || moneda === "USD" ? moneda : null;
+}
+
 function otrasDe(campos: Campos): OtrasCondiciones {
   const metodo = valorDe(campos, "lateFee.method");
   const metodosDeRecargo = ["PERCENT_PER_DAY", "PERCENT_PER_MONTH", "PERCENT_PER_YEAR", "FIXED_PER_DAY", "FIXED_ONCE"];
@@ -339,6 +346,8 @@ function otrasDe(campos: Campos): OtrasCondiciones {
   if (garantias.length === 0 && garanteSinDatos(campos)) garantias.push(garantiaVacia("PERSONAL"));
   return {
     deposito: digitos(valorDe(campos, "deposit.amount")),
+    // Sin monto no hay moneda que guardar; sin moneda leída, el depósito sigue la del alquiler.
+    monedaDeposito: hayValor(valorDe(campos, "deposit.amount")) ? monedaLeidaDelDeposito(campos) : null,
     comision: numeroTexto(valorDe(campos, "commission.percent")),
     quienPagaComision: pagador === "LANDLORD" || pagador === "TENANT" || pagador === "SHARED" ? pagador : null,
     punitorios: {
@@ -354,7 +363,7 @@ function otrasDe(campos: Campos): OtrasCondiciones {
 
 function clasificarNoSePuede(campo: string, motivo: string): { item: ItemId; motivo: MotivoNoSePuede } {
   if (motivo === "MULTIPLE_TENANTS" || campo.startsWith("tenant")) return { item: "inquilino", motivo: "variosInquilinos" };
-  if (motivo === "DEPOSIT_CURRENCY_DIFFERS" || campo.startsWith("deposit")) return { item: "deposito", motivo: "monedaDelDeposito" };
+  if (campo.startsWith("deposit")) return { item: "deposito", motivo: "depositoNoSoportado" };
   if (campo === "rent.dueDay") return { item: "vencimiento", motivo: "diaMayorA28" };
   if (campo.startsWith("rent")) return { item: "alquiler", motivo: "alquilerEscalonado" };
   if (campo.startsWith("increments")) return { item: "actualizacion", motivo: "indice" };
@@ -424,11 +433,17 @@ function obligatoriasDe(id: ItemId, campos: Campos): string[] {
   return OBLIGATORIAS[id] ?? [];
 }
 
+/** Se leyó el monto del depósito pero no en qué moneda está: hay que confirmarla con el propietario. */
+function depositoSinMoneda(campos: Campos): boolean {
+  return hayValor(campos["deposit.amount"]?.value) && monedaLeidaDelDeposito(campos) === null;
+}
+
 function estadoDe(id: ItemId, campos: Campos, claves: string[]): EstadoDeItem {
   const obligatorias = obligatoriasDe(id, campos);
   const delItem = claves.map((clave) => campos[clave]).filter((campo): campo is ImportField => campo !== undefined);
   if (delItem.some((campo) => campo.status === "UNSUPPORTED")) return "noSePuede";
   if (obligatorias.some((clave) => !hayValor(campos[clave]?.value))) return "falta";
+  if (id === "deposito" && depositoSinMoneda(campos)) return "revisar";
   const sinConfirmar = delItem.some(
     (campo) =>
       hayValor(campo.value) &&
@@ -467,23 +482,12 @@ function borradorDe(importacion: ContractImportResponse, campos: Campos): Borrad
   };
 }
 
-/**
- * Lo que la app no puede guardar tal cual se saca del borrador y queda marcado:
- * un día de vencimiento mayor a 28 y un depósito en otra moneda que el alquiler.
- */
-function apartarLoQueNoSePuedeGuardar(campos: Campos, borrador: Borrador): { diaFueraDeRango: number | null; depositoEnOtraMoneda: boolean } {
+/** Lo que la app no puede guardar tal cual se saca del borrador y queda marcado: un día de vencimiento mayor a 28. */
+function apartarLoQueNoSePuedeGuardar(borrador: Borrador): { diaFueraDeRango: number | null } {
   const diaLeido = Number(borrador.dia);
   const diaFueraDeRango = borrador.dia !== "" && (diaLeido < 1 || diaLeido > 28) ? diaLeido : null;
   if (diaFueraDeRango !== null) borrador.dia = "";
-
-  const monedaDelDeposito = valorDe(campos, "deposit.currency");
-  const depositoEnOtraMoneda =
-    (monedaDelDeposito === "ARS" || monedaDelDeposito === "USD") &&
-    hayValor(valorDe(campos, "deposit.amount")) &&
-    monedaDelDeposito !== borrador.moneda;
-  if (depositoEnOtraMoneda) borrador.otras = { ...borrador.otras, deposito: "" };
-
-  return { diaFueraDeRango, depositoEnOtraMoneda };
+  return { diaFueraDeRango };
 }
 
 function sumarSinSoporte(noSePuede: Map<ItemId, SinSoporte>, item: ItemId, motivo: MotivoNoSePuede, citas: Cita[]) {
@@ -494,6 +498,12 @@ function sumarSinSoporte(noSePuede: Map<ItemId, SinSoporte>, item: ItemId, motiv
   noSePuede.set(item, { motivo: previo?.motivo ?? motivo, citas: unicas });
 }
 
+/**
+ * `DEPOSIT_CURRENCY_DIFFERS` ya no es un problema: el depósito puede estar en otra moneda que el alquiler.
+ * El prompt de la lectura lo sigue emitiendo (y las lecturas guardadas lo traen), así que se ignora.
+ */
+const MOTIVO_IGNORADO = "DEPOSIT_CURRENCY_DIFFERS";
+
 /** Las cláusulas sin soporte, por item: las del campo (`status: UNSUPPORTED`), las de la lista aparte y las que apartó el borrador. */
 function sinSoporteDe(
   campos: Campos,
@@ -502,7 +512,7 @@ function sinSoporteDe(
 ): Map<ItemId, SinSoporte> {
   const noSePuede = new Map<ItemId, SinSoporte>();
   for (const entrada of Array.isArray(lista) ? lista : []) {
-    if (entrada.field.startsWith("landlord")) continue;
+    if (entrada.field.startsWith("landlord") || entrada.reason === MOTIVO_IGNORADO) continue;
     const { item, motivo } = clasificarNoSePuede(entrada.field, entrada.reason);
     sumarSinSoporte(noSePuede, item, motivo, citasDe(entrada.evidence));
   }
@@ -512,7 +522,6 @@ function sinSoporteDe(
     if (item !== "otro") sumarSinSoporte(noSePuede, item, motivo, citasDe(campo.evidence));
   }
   if (apartado.diaFueraDeRango !== null) sumarSinSoporte(noSePuede, "vencimiento", "diaMayorA28", citasDe(campos["rent.dueDay"]?.evidence));
-  if (apartado.depositoEnOtraMoneda) sumarSinSoporte(noSePuede, "deposito", "monedaDelDeposito", citasDe(campos["deposit.amount"]?.evidence));
   return noSePuede;
 }
 
@@ -557,6 +566,7 @@ function itemLeidoDe(
   const estado: EstadoDeItem = garantiasLeidas && base.estado === "ok" ? "revisar" : base.estado;
   const nota = claves.map((clave) => campos[clave]?.note).find((n): n is string => !!n && n !== NOTA_DEL_BACKEND);
   const motivos = estado === "revisar" ? motivosDe(campos, claves) : [];
+  if (estado === "revisar" && id === "deposito" && depositoSinMoneda(campos)) motivos.unshift(MOTIVO_DE_DEPOSITO_SIN_MONEDA);
   if (estado === "revisar" && garantiasLeidas) {
     const leidas = garantiasLeidasDe(campos);
     if (leidas > MAX_GARANTIAS) motivos.push(motivoDelTope(leidas));
@@ -578,7 +588,7 @@ function itemLeidoDe(
 export function leerResultado(importacion: ContractImportResponse): Lectura {
   const campos: Campos = importacion.fields ?? {};
   const borrador = borradorDe(importacion, campos);
-  const apartado = apartarLoQueNoSePuedeGuardar(campos, borrador);
+  const apartado = apartarLoQueNoSePuedeGuardar(borrador);
   const noSePuede = sinSoporteDe(campos, importacion.unsupported, apartado);
 
   const items = {} as Record<ItemId, ItemLeido>;
@@ -732,7 +742,7 @@ export function armarAlta(borrador: Borrador, decisiones: Decisiones, elapsed: E
       // Sin ajuste no lleva frecuencia: el backend la rechaza.
       ...(b.metodo === "NONE" ? {} : { incrementFrequencyMonths: Number(b.frecuencia) }),
       ...datosDeActualizacion(b),
-      ...armarOtrasCondiciones(b.otras),
+      ...armarOtrasCondiciones(b.otras, b.moneda),
     },
     elapsed,
   };
@@ -741,7 +751,7 @@ export function armarAlta(borrador: Borrador, decisiones: Decisiones, elapsed: E
 /** Los valores finales, por la misma clave del catálogo con la que llegaron. */
 export function valoresFinales(borrador: Borrador, decisiones: Decisiones): Record<string, unknown> {
   const b = conDecisiones(borrador, decisiones);
-  const otras = armarOtrasCondiciones(b.otras);
+  const otras = armarOtrasCondiciones(b.otras, b.moneda);
   const valores: Record<string, unknown> = {
     "rent.initialAmount": Number(b.alquiler),
     "rent.currency": b.moneda,
@@ -779,7 +789,10 @@ export function valoresFinales(borrador: Borrador, decisiones: Decisiones): Reco
       "tenant.phone": soloDigitosTelefono(b.telefono),
     });
   }
-  if (otras.depositAmount !== undefined) valores["deposit.amount"] = otras.depositAmount;
+  if (otras.depositAmount !== undefined) {
+    valores["deposit.amount"] = otras.depositAmount;
+    valores["deposit.currency"] = otras.depositCurrency;
+  }
   if (otras.commissionPercent !== undefined) valores["commission.percent"] = otras.commissionPercent;
   if (otras.commissionPayer !== undefined) valores["commission.payer"] = otras.commissionPayer;
   if (otras.lateFeeMethod !== undefined) {
@@ -849,6 +862,7 @@ const ITEM_DE_CAMPO_DE_CONTRATO: Record<string, ItemId> = {
   incrementIndexName: "actualizacion",
   incrementFrequencyMonths: "actualizacion",
   depositAmount: "deposito",
+  depositCurrency: "deposito",
   commissionPercent: "comision",
   commissionPayer: "comision",
   lateFeeMethod: "punitorios",
