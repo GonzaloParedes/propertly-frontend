@@ -108,13 +108,13 @@ describe("confirmación de contraseña", () => {
     expect(mockApiPost).not.toHaveBeenCalled();
   });
 
-  it("no llama al backend si la contraseña tiene menos de 8 caracteres", async () => {
+  it("no llama al backend si la contraseña tiene menos de 10 caracteres", async () => {
     render(<RegistroPage />);
-    await fillAndSubmit({ password: "corta12" });
+    await fillAndSubmit({ password: "corta1234" });
 
-    expect(await screen.findByText("La contraseña debe tener al menos 8 caracteres.")).toBeInTheDocument();
+    expect(await screen.findByText("La contraseña debe tener al menos 10 caracteres.")).toBeInTheDocument();
     expect(screen.getByLabelText("Contraseña")).toHaveAttribute("aria-invalid", "true");
-    expect(screen.getByLabelText("Contraseña")).toHaveAccessibleDescription("La contraseña debe tener al menos 8 caracteres.");
+    expect(screen.getByLabelText("Contraseña")).toHaveAccessibleDescription("La contraseña debe tener al menos 10 caracteres.");
     expect(mockApiPost).not.toHaveBeenCalled();
   });
 

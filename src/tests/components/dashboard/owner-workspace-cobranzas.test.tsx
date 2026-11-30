@@ -675,11 +675,11 @@ describe("menú «⋯» de la fila", () => {
     expect(opciones(await abrirMenu())).toEqual(["Cambiar recargo"]);
   });
 
-  it("pagada con un pago confirmado: Liquidación", async () => {
+  it("pagada con un pago confirmado: Liquidación y Recibo", async () => {
     conCuotas([cuota({ status: "PAID", payments: [pago({ origin: "LANDLORD", hasReceipt: true })] })]);
     await screen.findByText("Av. Rivadavia 2340, 5.º A");
 
-    expect(opciones(await abrirMenu())).toEqual(["Liquidación"]);
+    expect(opciones(await abrirMenu())).toEqual(["Liquidación", "Recibo"]);
   });
 
   it("sin nada para ofrecer no hay botón «⋯», pero la fila no pierde el lugar", async () => {

@@ -66,6 +66,7 @@ export const ERROR = {
   ABL_RECEIPT_EMPTY: "urn:alquia:error:abl-receipt-empty",
   ABL_RECEIPT_TOO_LARGE: "urn:alquia:error:abl-receipt-too-large",
   ABL_RECEIPT_UNSUPPORTED_TYPE: "urn:alquia:error:abl-receipt-unsupported-type",
+  WEAK_PASSWORD: "urn:alquia:error:weak-password",
 } as const;
 
 export type ErrorType = (typeof ERROR)[keyof typeof ERROR];
@@ -150,6 +151,7 @@ const COPY: Record<string, string> = {
   [ERROR.ABL_RECEIPT_EMPTY]: "El comprobante está vacío. Adjunte un PDF, imagen PNG, JPG o WebP.",
   [ERROR.ABL_RECEIPT_TOO_LARGE]: "El comprobante pesa más de 10 MB. Adjunte un archivo más liviano.",
   [ERROR.ABL_RECEIPT_UNSUPPORTED_TYPE]: "El tipo de archivo no es compatible. Use PDF, PNG, JPG o WebP.",
+  [ERROR.WEAK_PASSWORD]: "La contraseña no es lo suficientemente segura. Probá con una diferente.",
 };
 
 export const FALLBACK = "No se pudo completar la acción. Inténtelo de nuevo más tarde.";

@@ -280,7 +280,7 @@ export default function RegistroPage() {
     const campoPassword = form.get("password");
     const password = typeof campoPassword === "string" ? campoPassword : "";
     const errores: Record<string, string> = {};
-    if (password.length < 8) errores.password = "La contraseña debe tener al menos 8 caracteres.";
+    if (password.length < 10) errores.password = "La contraseña debe tener al menos 10 caracteres.";
     if (password !== form.get("confirm")) errores.confirm = "Las contraseñas no coinciden.";
     if (Object.keys(errores).length > 0) {
       setErroresContrasena(errores);
