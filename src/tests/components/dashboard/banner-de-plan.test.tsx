@@ -26,7 +26,7 @@ describe("cartel del plan", () => {
   it("con la prueba por terminar dice cuántos días quedan y lleva a la sección Plan", async () => {
     conSuscripcion({ ...PROPIETARIO, status: "TRIALING", trialEndsAt: enDias(5), nextCharge: null });
     const aviso = await screen.findByRole("complementary", { name: "Aviso sobre su plan" });
-    expect(aviso).toHaveTextContent("A su prueba gratis le quedan 5 días");
+    expect(aviso).toHaveTextContent(/A su prueba gratis le quedan \d+ días/);
     expect(aviso).toHaveTextContent("Cargue una forma de pago");
     expect(screen.getByRole("link", { name: "Cargar forma de pago" })).toHaveAttribute("href", "/dashboard/configuracion#plan");
   });

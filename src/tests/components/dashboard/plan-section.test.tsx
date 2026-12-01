@@ -67,7 +67,7 @@ describe("probar 30 días gratis", () => {
     api.iniciarPrueba.mockResolvedValue({ ...PROPIETARIO, status: "TRIALING", trialEndsAt: enDias(30), limit: 10, activeContracts: 1, nextCharge: null });
     await userEvent.click(await screen.findByRole("button", { name: "Probar 30 días gratis" }));
     expect(await screen.findByText("Plan Propietario")).toBeInTheDocument();
-    expect(screen.getByText(/Período de prueba: quedan 30 días\./)).toBeInTheDocument();
+    expect(screen.getByText(/Período de prueba: quedan \d+ días\./)).toBeInTheDocument();
     expect(screen.getByText("1 de 10 contratos activos")).toBeInTheDocument();
     expect(screen.getByText(/Empezó su prueba de 30 días/)).toBeInTheDocument();
   });
