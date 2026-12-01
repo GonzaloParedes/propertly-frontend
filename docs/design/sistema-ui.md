@@ -205,6 +205,89 @@ Reglas:
 - Se hizo a mano y no con una librería: habría que pisarle casi todo el estilo y
   su comportamiento por defecto (error que se va solo) va contra esta regla.
 
+### 11 · Plan y suscripción (ALQ-237)
+
+Spec: `openspec/changes/subscription-plans` (repo de orquestación). Todo lo que el front sabe de
+la forma de la API de planes está en `src/lib/suscripcion.ts` (tipos, cliente y cálculos como
+días restantes o total del checkout): un ajuste del contrato con el backend es un cambio de ese archivo.
+
+- **«Plan» es una sección de Configuración**, no una pantalla: una tarjeta que ocupa las dos columnas
+  (`.owner-card--plan`, ancla `#plan`) y va primera, porque es la que más cambia. Muestra el nombre
+  («Plan Gratis»), una píldora de estado con ícono y palabra (Activo / En prueba / Pago pendiente /
+  Termina el …), el uso como barra + «X de N contratos activos», facturación y próximo cobro, y los
+  cobros anteriores.
+- **El uso va en barra y en palabras.** La barra (`role="progressbar"`) es el resumen a simple vista;
+  el número es lo que lee un lector de pantalla y quien no distingue el color. Con más contratos que
+  el límite (después de volver a Gratis) la barra queda llena y un texto aclara que siguen funcionando
+  pero no se puede cargar otro: nada se bloquea ni se borra.
+- **La facturación simulada se dice siempre** (`simulatedBilling`): un recuadro con el tono de
+  advertencia en el fondo y el ícono y la palabra en `--adv-texto`. Nadie debe confundir un cobro de
+  prueba con uno real.
+- **Cancelar se confirma en la misma tarjeta**, no en un diálogo: el panel de confirmación toma el
+  foco, dice hasta cuándo sigue activo el plan («Su plan sigue activo hasta el …») o, en una prueba,
+  que termina ahora, y su error va inline. Cancelar es `danger` con cuerpo; la salida («No, mantener»)
+  es `quiet`, que sí puede ir sola al lado de un botón con cuerpo (regla 7). Con la cancelación
+  pendiente el botón pasa a ser «Reanudar» (primario).
+- **Prueba y cambio de plan:** «Probar 30 días gratis» sólo si `trialAvailable`; «Cambiar de plan» es
+  un enlace al checkout (`/dashboard/plan/pagar`), secundario si hay prueba para ofrecer.
+- **Acciones de la tarjeta fallan en toast** (no hay diálogo abierto, regla 10); la de cancelar, que
+  vive en su panel, falla inline.
+- **El cartel del panel** (`BannerDePlan`, en `dashboard/layout.tsx`, por lo tanto en todas las
+  pantallas) aparece con la prueba en 7 días o menos, o con el pago en mora, y lleva a `#plan`. Es un
+  `.owner-notice--warn` con ícono: la franja y el ícono llevan el tono, el texto va en tinta. Si la
+  suscripción no se puede leer, no se muestra nada: un cartel no vale un error en cada pantalla.
+  Se alinea con el contenido respetando el menú lateral (238 / 80 px) y se pega al borde en 900.
+- **Una sola lectura compartida:** quien cambia la suscripción avisa con `avisarCambioDeSuscripcion`
+  y `useSuscripcion` actualiza a todos (sección Plan y cartel) sin volver a pedirla.
+- **Cobros:** una lista de filas sin la grilla de `.owner-row` (que tiene columnas fijas), con el
+  monto, las fechas del período y la píldora Aprobado/Rechazado (ícono + palabra); lo simulado lleva
+  la etiqueta «Simulado».
+
+### 12 · Límite de contratos y checkout simulado (ALQ-238)
+
+- **Dónde se mira el plan.** «Nuevo contrato» (todos sus botones, que pasan por `nuevoContrato` de
+  `OwnerWorkspace`) lee la suscripción **antes** de ofrecer borradores o abrir el asistente. Con
+  `activeContracts >= limit` abre el cartel en lugar del asistente. La carga desde el PDF no tiene
+  entrada propia: es una de las dos formas de cargar que ofrece el asistente, así que queda cubierta
+  por la misma lectura. Retomar un borrador no la hace: si ahí se llega al límite, lo frena el backend.
+- **Falla abierta.** Si la suscripción no se puede leer, se abre el asistente igual: el backend hace
+  cumplir el límite al crear y una lectura caída no puede trabar el alta.
+- **El cartel** (`LimiteDeContratos`) es un diálogo modal de la app: título «Llegó al límite de su
+  plan», cuántos contratos incluye el plan, la barra de uso («2 de 2 · Plan Gratis») y las acciones
+  apiladas a lo ancho. Con prueba disponible, «Probar 30 días gratis» es el primario y «Ver planes»
+  (enlace al checkout) el secundario; sin prueba, «Ver planes» es el primario. Toma el foco en la
+  acción principal, lo mantiene adentro con Tab, se cierra con Escape y devuelve el foco a lo que lo
+  abrió. El error de la prueba va inline; un `trial-not-available` quita la prueba del cartel.
+- **La prueba desde el cartel** arranca y sigue con lo que se quería hacer: antes del asistente, abre
+  el asistente (o los borradores); tras un rechazo, deja el asistente como estaba.
+- **Rechazo al final del asistente.** `plan-active-contract-limit-reached` en el alta —manual o desde
+  el PDF— no se muestra como error del asistente: se llama a `onLimiteDeContratos` y el panel abre el
+  mismo cartel **encima**. El asistente no se desmonta ni toca su estado, así que lo cargado y el
+  borrador siguen ahí. Manda lo que dijo el backend (`limit`, `current`, `plan`); la suscripción sólo
+  aporta si la prueba sigue disponible. Sin quien atienda el callback, el error sale inline con su copy.
+  «Ver planes» sí sale del asistente: lo cargado queda en el borrador guardado.
+- **Checkout** (`/dashboard/plan/pagar`, `PagarPlan`): período mensual/anual como chips, contratos
+  extra con el `Counter` de 0 a 15 (nunca ofrece más de lo que el plan admite), resumen con el total
+  que sale de `GET /plans` (nada hardcodeado; el ahorro anual se calcula) y «Confirmar y activar». En
+  celular el resumen y el botón van **después** del formulario, a lo ancho (regla de apilado 1).
+- **«Pago de prueba: no se cobra nada.»** está siempre arriba mientras la facturación sea simulada
+  (también si no se pudo leer la suscripción: ante la duda, se avisa). Los campos de la tarjeta son
+  ilustrativos, lo dicen, no se leen y **nunca se envían**: lo único que viaja del medio de pago es un
+  token, `mock_ok` o, con el interruptor «Simular pago rechazado», `mock_decline`.
+- **Aprobado** vuelve a Configuración (`#plan`) con un toast y avisa al resto del panel; **rechazado**
+  muestra el error inline junto al botón y deja período, extras e interruptor como estaban.
+- **Pagar durante la prueba no la gasta; se cobra al terminar.** Con la suscripción en prueba, o en Gratis
+  con la prueba disponible, el checkout no cobra hoy: en lugar de «Total hoy» dice «Hoy no se cobra
+  nada» y muestra «Primer cobro: $ X el <fecha>» (fin de la prueba; hoy + 30 días si todavía no empezó).
+  El botón es «Confirmar» o «Empezar la prueba»; el toast dice que la prueba está activa y cuándo es el
+  primer cobro. Sólo con la prueba ya usada el checkout cobra hoy («Total hoy», «Confirmar y activar»).
+  Cambiar período o extras de un plan pagado sigue siendo un cobro nuevo desde hoy, sin prorratear.
+- **Forma de pago en la sección Plan** (`paymentMethodOnFile`): en prueba con forma de pago, «Primer cobro»
+  y «Cambiar de plan»; sin ella, «Cargar forma de pago» (primario, al checkout) y el aviso de que el plan
+  vuelve a Gratis al terminar. El cartel del panel dice lo mismo y su acción pasa a «Cargar forma de pago».
+- **Pendiente:** el menú lateral no marca «Configuración» en esta ruta (vive fuera de
+  `/dashboard/configuracion`); el enlace «Volver a Configuración» es el camino de vuelta.
+
 ---
 
 ## Comportamiento responsive

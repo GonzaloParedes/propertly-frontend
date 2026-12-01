@@ -126,6 +126,9 @@ import CambioCondicionesForm from "@/components/dashboard/CambioCondicionesForm"
 import { useAuth } from "@/context/auth-context";
 import { useTheme } from "@/context/theme-context";
 import { AlertaDeError } from "@/components/dashboard/ReportarProblema";
+import PlanSection from "@/components/dashboard/PlanSection";
+import LimiteDeContratos, { datosDelLimiteDe, type DatosDelLimite } from "@/components/dashboard/LimiteDeContratos";
+import { DIAS_DE_PRUEBA, SuscripcionApi, datosDelLimite, estaAlLimite } from "@/lib/suscripcion";
 import { abrirReporte } from "@/lib/reportes";
 
 export type OwnerView = "inicio" | "propiedades" | "contratos" | "cobranzas" | "inquilinos" | "herramientas" | "configuracion";
@@ -1526,6 +1529,8 @@ type SettingsViewProps = Readonly<{
   hasReminderError: boolean;
   account: AccountSummary | null;
   canEditAccount: boolean;
+  /** La sección Plan necesita sesión y backend: la demo no la muestra. */
+  showPlan: boolean;
   onEditReminders: (settings: ReminderSettingsResponse) => void;
   onEditAccount: () => void;
 }>;
@@ -1535,6 +1540,7 @@ function SettingsView({
   hasReminderError,
   account,
   canEditAccount,
+  showPlan,
   onEditReminders,
   onEditAccount,
 }: SettingsViewProps) {
@@ -1554,8 +1560,9 @@ function SettingsView({
   }
 
   return <>
-    <header className="owner-page-head"><div><h1>Configuración</h1><p>Cuenta, recordatorios y apariencia del panel.</p></div></header>
+    <header className="owner-page-head"><div><h1>Configuración</h1><p>Plan, cuenta, recordatorios y apariencia del panel.</p></div></header>
     <section className="owner-detail-grid owner-detail-grid--settings">
+      {showPlan && <PlanSection />}
       <div className="owner-card"><h2>Recordatorios de pago</h2>{reminders}</div>
       <div className="owner-card"><h2>Cuenta</h2><dl className="owner-definition"><div><dt>Nombre</dt><dd>{account ? `${account.firstName} ${account.lastName}` : "—"}</dd></div><div><dt>Correo</dt><dd>{account?.email ?? "—"}</dd></div>{account?.taxId && <div><dt>CUIT</dt><dd>{formatearCuit(account.taxId)}</dd></div>}{account?.phoneNumber && <div><dt>Teléfono</dt><dd>{account.phoneNumber}</dd></div>}</dl><Button tone="secondary" small disabled={!canEditAccount} onClick={onEditAccount}>Editar datos</Button></div>
       <div className="owner-card">
@@ -2523,6 +2530,8 @@ export default function OwnerWorkspace({ initialView, activeView, onNavigate, to
   const [ofreciendoBorradores, setOfreciendoBorradores] = useState<{ filas: FilaDeBorrador[]; propertyId?: number } | null>(null);
   const [ofreciendoBorradoresDePropiedad, setOfreciendoBorradoresDePropiedad] = useState<FilaDeBorrador[] | null>(null);
   const abriendoContrato = useRef(false);
+  // El cartel de límite de contratos activos, y desde dónde se abrió: antes del asistente o tras un rechazo al final.
+  const [limite, setLimite] = useState<{ datos: DatosDelLimite; origen: "antes" | "alFinal"; propertyId?: number } | null>(null);
   const [selected, setSelected] = useState("rivadavia");
   const [conditionsOpen, setConditionsOpen] = useState(false);
   // El cambio programado del contrato abierto: el sucesor en SCHEDULED, o null.
@@ -2901,22 +2910,54 @@ export default function OwnerWorkspace({ initialView, activeView, onNavigate, to
     setWizardDraftId(draftId);
     setWizard("property");
   }
-  // «Nuevo contrato» desde cualquier lugar: con borradores guardados se ofrece seguir uno primero. Si
-  // no se pudo preguntar, se abre un contrato nuevo igual: el borrador no puede trabar el alta.
+  // «Nuevo contrato» desde cualquier lugar. Primero se mira el plan: al límite de contratos activos se abre
+  // el cartel en lugar del asistente (ALQ-238). Si no se pudo preguntar, se sigue igual: el backend hace
+  // cumplir el límite al crear, y una lectura caída no puede trabar el alta. Después, con borradores
+  // guardados se ofrece seguir uno primero; si tampoco se pudo preguntar, se abre un contrato nuevo.
   async function nuevoContrato(propertyId?: number) {
     if (demo) return beginCreation("contract", propertyId);
     if (abriendoContrato.current) return;
     abriendoContrato.current = true;
+    try {
+      const alLimite = await limiteDelPlan();
+      if (alLimite) return setLimite({ datos: alLimite, origen: "antes", propertyId });
+      await ofrecerBorradoresOAbrir(propertyId);
+    } finally {
+      abriendoContrato.current = false;
+    }
+  }
+  async function limiteDelPlan(): Promise<DatosDelLimite | null> {
+    try {
+      const suscripcion = await SuscripcionApi.obtener();
+      return estaAlLimite(suscripcion) ? datosDelLimiteDe(suscripcion) : null;
+    } catch {
+      return null;
+    }
+  }
+  async function ofrecerBorradoresOAbrir(propertyId?: number) {
     try {
       const ahora = new Date();
       const guardados = (await AlquiaBackendClient.contractDrafts.list()).map((borrador) => filaDeBorrador(borrador, ahora));
       if (guardados.length > 0) return setOfreciendoBorradores({ filas: guardados, propertyId });
     } catch {
       // se abre un contrato nuevo
-    } finally {
-      abriendoContrato.current = false;
     }
     beginCreation("contract", propertyId);
+  }
+  // El backend rechazó el alta al final del asistente: el asistente se queda como está (con su borrador) y el
+  // cartel se abre encima. Manda lo que dijo el backend; la suscripción sólo aporta si la prueba sigue disponible.
+  async function abrirLimiteTrasRechazo(err: ApiError) {
+    const dicho = datosDelLimite(err);
+    const suscripcion = await SuscripcionApi.obtener().catch(() => null);
+    setLimite({
+      origen: "alFinal",
+      datos: {
+        plan: dicho.plan ?? suscripcion?.plan ?? "FREE",
+        limite: dicho.limit ?? suscripcion?.limit ?? 0,
+        activos: dicho.current ?? suscripcion?.activeContracts ?? 0,
+        trialAvailable: suscripcion?.trialAvailable ?? false,
+      },
+    });
   }
   async function nuevaPropiedad() {
     if (demo) return beginCreation("property");
@@ -3227,6 +3268,7 @@ export default function OwnerWorkspace({ initialView, activeView, onNavigate, to
   const wizardContent = <CreationWizard kind={wizardKind} demo={demo} initialPropertyId={wizardPropertyId} draftId={wizardDraftId} draftKind={wizardKind === "property" ? "property" : "contract"} onClose={() => setWizard(null)} onOpenContract={(contractId) => { setWizard(null); openDetail("contract", String(contractId)); }}
     onDraftKept={() => toast.exito(wizardKind === "property" ? "Guardamos la propiedad como borrador. La encuentra en Propiedades." : "Guardamos el contrato como borrador. Lo encuentra en Inicio.")}
     onDraftDiscarded={() => toast.exito("Borrador descartado.")}
+    onLimiteDeContratos={(err) => void abrirLimiteTrasRechazo(err)}
     onComplete={(resultado?: ResultadoDelAlta) => {
       go(wizardDestinations[wizardKind]);
       toast.exito(wizardKind === "contract" ? mensajeExitoDelContrato(resultado) : WIZARD_SUCCESS[wizardKind]);
@@ -3245,7 +3287,7 @@ export default function OwnerWorkspace({ initialView, activeView, onNavigate, to
     cobranzas: <CollectionsView collections={cobranzas} hasError={cobranzasError} filter={filtroCobranza} onFilterChange={setFiltroCobranza} isBusy={accionEnCurso} canAdjust={!demo} onReview={revisarPago} onConfirm={pedirConfirmacion} onAdjust={prepararAjuste} onViewReceipt={(paymentId) => void verComprobante(paymentId)} onSettlement={descargarLiquidacionDeCuota} onReceipt={descargarReciboDeCuota} onLateFee={abrirRecargo} onRegisterPayment={registrarPago} onCreateContract={() => void nuevoContrato()} />,
     inquilinos: <TenantsView tenants={inquilinos} hasError={inquilinosError} onCreateTenant={() => beginCreation("tenant")} onCreateContract={() => void nuevoContrato()} onOpenTenant={(tenantId) => openDetail("tenant", String(tenantId))} />,
     herramientas: <Herramientas key={tool} demo={demo} tool={tool} onBack={volverALasHerramientas(tool, onNavigate)} />,
-    configuracion: <SettingsView reminderSettings={recordatorios} hasReminderError={recordatoriosConError} account={cuenta} canEditAccount={Boolean(user)} onEditReminders={editarRecordatorios} onEditAccount={editarCuenta} />,
+    configuracion: <SettingsView reminderSettings={recordatorios} hasReminderError={recordatoriosConError} account={cuenta} canEditAccount={Boolean(user)} showPlan={!demo && Boolean(user)} onEditReminders={editarRecordatorios} onEditAccount={editarCuenta} />,
     inicio: <Overview greeting={saludoDeInicio} subtitle={`Así está su cartera hoy, ${calendarioDeInicio.hoy}.`} currentMonth={calendarioDeInicio.mesActual} nextMonth={calendarioDeInicio.mesSiguiente} data={datosDeInicio} hasError={inicioConError} projection={proyeccionDeInicio} borradores={borradoresDeInicio} onResumeDraft={retomarBorrador} onDiscardDraft={setDescartandoBorrador} onRetryDrafts={() => setRecargaBorradores((n) => n + 1)} borradoresDePropiedad={borradoresDePropiedadDeInicio} onResumePropertyDraft={retomarBorradorDePropiedad} onDiscardPropertyDraft={setDescartandoBorradorDePropiedad} onRetryPropertyDrafts={() => setRecargaBorradoresDePropiedad((n) => n + 1)} onCreateProperty={() => beginCreation("property")} onCreateContract={() => void nuevoContrato()} onOpenCollections={() => go("cobranzas")} onOpenContract={(id) => openDetail("contract", demo ? CLAVES_CONTRATO_DEMO[id - 1] : String(id))} />,
   };
   const content = <WorkspaceContent wizard={wizard} detail={detail} view={view} wizardContent={wizardContent} detailContent={detailContent} viewContent={viewContent} />;
@@ -3346,6 +3388,18 @@ export default function OwnerWorkspace({ initialView, activeView, onNavigate, to
   };
 
   return <div className="owner-workspace"><main className="owner-content">{content}</main><WorkspaceDialogs state={dialogState} actions={dialogActions} />
+    {limite && <LimiteDeContratos
+      datos={limite.datos}
+      onClose={() => setLimite(null)}
+      onPruebaIniciada={(suscripcion) => {
+        const { origen, propertyId } = limite;
+        setLimite(null);
+        const prueba = `Empezó su prueba de ${DIAS_DE_PRUEBA} días. Puede tener hasta ${suscripcion.limit} contratos activos.`;
+        if (origen === "alFinal") return toast.exito(`${prueba} Ya puede terminar de cargar el contrato.`);
+        toast.exito(prueba);
+        void ofrecerBorradoresOAbrir(propertyId);
+      }}
+    />}
     {ofreciendoBorradores && <ElegirBorrador
       borradores={ofreciendoBorradores.filas}
       onResume={retomarBorrador}

@@ -1336,3 +1336,84 @@
   .owner-abl-period__receipt { grid-column: 1 / -1 }
   .owner-abl-receipt-row { gap: var(--esp-8) }
 }
+
+/* Plan (ALQ-237, ALQ-238). La sección de Configuración, el cartel del panel y, más abajo, el cartel de límite y el checkout. */
+.owner-detail-grid--settings>.owner-card--plan{grid-column:1/-1;display:block}
+.owner-card--plan>*+*{margin-top:var(--esp-16)}
+.owner-card--plan>h2+*{margin-top:var(--esp-12)}
+.owner-plan__cabeza{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-12)}
+.owner-plan__nombre{font:700 24px var(--font-quicksand),sans-serif}
+.owner-plan__uso{max-width:560px}
+.owner-plan__barra{height:10px;overflow:hidden;border-radius:999px;background:var(--divisor)}
+.owner-plan__barra>span{display:block;height:100%;border-radius:999px;background:var(--indigo)}
+.owner-plan__uso-texto{display:flex;justify-content:space-between;gap:var(--esp-12);margin:var(--esp-8) 0 0;font-size:15.5px;font-variant-numeric:tabular-nums}
+.owner-plan__uso-texto span{color:var(--gris);font-weight:700}
+.owner-plan__uso>.owner-card__copy{margin-top:var(--esp-8)}
+.owner-card--plan .owner-definition{max-width:560px}
+/* El aviso de «simulado» lleva su tono en el fondo y el ícono; la palabra va en --adv-texto, que sí llega a AA (sistema-ui.md). */
+.owner-plan__simulado{display:flex;align-items:flex-start;gap:var(--esp-10);margin:0;padding:12px 14px;border-radius:10px;background:var(--warn-bg);color:var(--adv-texto);font-size:15px;font-weight:700}
+.owner-plan__simulado svg{flex:none;margin-top:2px}
+.owner-plan__acciones{display:flex;flex-wrap:wrap;gap:var(--esp-10)}
+.owner-plan__confirmar{display:grid;gap:var(--esp-10);padding:var(--esp-18);border-radius:14px;background:var(--superficie);box-shadow:inset 0 0 0 1.5px var(--borde)}
+.owner-plan__confirmar:focus-visible{outline:3px solid var(--lila);outline-offset:3px}
+.owner-plan__confirmar>b{font-size:17px}
+.owner-plan__confirmar>p{margin:0;color:var(--gris)}
+.owner-plan__confirmar .owner-wizard-alert{margin-top:0}
+.owner-plan__cobros-bloque{padding-top:var(--esp-18);box-shadow:inset 0 1px 0 var(--divisor)}
+.owner-plan__cobros-bloque h3{margin:0 0 var(--esp-8);font:700 17px var(--font-quicksand),sans-serif}
+.owner-plan__cobros{display:grid;margin:0;padding:0;list-style:none}
+.owner-plan__cobros>li{display:flex;align-items:center;gap:var(--esp-14);padding:var(--esp-12) 0}
+.owner-plan__cobros>li+li{box-shadow:inset 0 1px 0 var(--divisor)}
+.owner-plan__cobros>li>span:first-child{flex:1;min-width:0}
+.owner-plan__cobros b,.owner-plan__cobros small{display:block}
+.owner-plan__cobros small{margin-top:2px;color:var(--gris);font-size:14.5px}
+.owner-plan__simulado-tag{padding:3px 9px;border-radius:999px;box-shadow:inset 0 0 0 1.5px var(--borde-campo);color:var(--gris);font-size:13.5px;font-weight:700}
+.owner-plan-banner{background:var(--superficie);padding-left:238px;transition:padding-left .2s ease}
+[data-nav-collapsed] .owner-plan-banner{padding-left:80px}
+.owner-plan-banner__interior{max-width:1180px;margin:0 auto;padding:var(--esp-20) 48px 0}
+@media (max-width:1080px){.owner-plan-banner__interior{padding:var(--esp-20) var(--esp-32) 0}}
+@media (max-width:900px){.owner-plan-banner,[data-nav-collapsed] .owner-plan-banner{padding-left:0}.owner-plan-banner__interior{padding:var(--esp-16) var(--esp-20) 0}}
+@media (max-width:620px){
+  .owner-plan__acciones>.owner-button{width:100%;min-height:46px}
+  .owner-plan__cobros>li{flex-wrap:wrap}
+  .owner-plan__cobros>li>span:first-child{flex:1 1 100%}
+}
+@media (prefers-reduced-motion:reduce){.owner-plan-banner{transition:none}}
+
+/* Cartel de límite de contratos (ALQ-238): el ícono, el texto, la barra de uso y las acciones, una debajo de otra. */
+.owner-limite{display:grid;gap:var(--esp-16)}
+.owner-limite>p{margin:0;color:var(--gris)}
+.owner-limite__icono{display:grid;width:44px;height:44px;place-items:center;border-radius:999px;background:var(--indigo-suave);color:var(--indigo)}
+.owner-limite .owner-wizard-alert{margin-top:0}
+.owner-limite__acciones{display:grid;gap:var(--esp-10)}
+.owner-limite__acciones .owner-button{width:100%;min-height:48px}
+
+/* Checkout simulado (ALQ-238): formulario a la izquierda y resumen con el total a la derecha; una columna desde 900. */
+.owner-pago__volver{display:inline-flex;align-items:center;gap:var(--esp-6);margin-bottom:var(--esp-16);color:var(--indigo);font-weight:700;text-decoration:none}
+.owner-pago__volver svg{transform:scaleX(-1)}
+.owner-pago__volver:focus-visible{outline:3px solid var(--lila);outline-offset:3px;border-radius:6px}
+.owner-pago__simulado{margin-bottom:var(--esp-20);max-width:640px}
+.owner-pago{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:var(--esp-20);align-items:start}
+.owner-pago__formulario{display:grid;gap:var(--esp-20)}
+.owner-pago__lateral{position:sticky;top:var(--esp-20);display:grid;gap:var(--esp-14)}
+.owner-pago .owner-card>*+*{margin-top:var(--esp-14)}
+.owner-pago .owner-card>h2+*{margin-top:var(--esp-12)}
+.owner-pago .owner-wizard-stack{display:grid;gap:var(--esp-12)}
+.owner-pago .owner-wizard-duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--esp-12)}
+.owner-pago .owner-wizard-field{flex-direction:column;align-items:stretch;gap:3px;font-variant-numeric:tabular-nums}
+.owner-pago .owner-wizard-field>span{font-size:14px;font-weight:700}
+.owner-pago .owner-wizard-field input:disabled{color:var(--gris)}
+.owner-pago__total{display:flex;align-items:baseline;justify-content:space-between;gap:var(--esp-12);margin:0;padding-top:var(--esp-14);box-shadow:inset 0 1px 0 var(--divisor);font-weight:800}
+.owner-pago__total output{font:700 28px var(--font-quicksand),sans-serif;font-variant-numeric:tabular-nums}
+.owner-pago__aviso{margin:0}
+.owner-pago__lateral .owner-wizard-alert{margin-top:0}
+.owner-pago__confirmar{width:100%}
+.owner-pago__rechazo:disabled{opacity:.55;cursor:default}
+@media (max-width:900px){
+  .owner-pago{grid-template-columns:1fr}
+  .owner-pago__lateral{position:static}
+}
+@media (max-width:620px){
+  .owner-pago .owner-wizard-duo{grid-template-columns:1fr}
+  .owner-pago__confirmar{min-height:52px}
+}

@@ -63,9 +63,9 @@ afterEach(() => {
 
 const pdf = () => new File(["%PDF-1.7"], "contrato.pdf", { type: "application/pdf" });
 
-async function hastaLaRevision(respuesta = lectura()) {
+async function hastaLaRevision(respuesta = lectura(), extra: Partial<React.ComponentProps<typeof ContractFromPdf>> = {}) {
   importaciones.upload.mockResolvedValue(respuesta);
-  render(<ContractFromPdf onBack={onBack} onManual={onManual} onClose={onClose} onComplete={onComplete} onOpenContract={onOpenContract} />);
+  render(<ContractFromPdf onBack={onBack} onManual={onManual} onClose={onClose} onComplete={onComplete} onOpenContract={onOpenContract} {...extra} />);
   fireEvent.change(screen.getByLabelText("Archivo del contrato"), { target: { files: [pdf()] } });
   await userEvent.click(screen.getByRole("button", { name: /Leer el contrato/ }));
   await screen.findByRole("heading", { name: "Revise lo que encontramos" });
@@ -810,6 +810,28 @@ describe("crear el contrato", () => {
     // Salir de la revisión se confirma, también para ir a ver el otro contrato.
     await userEvent.click(screen.getByRole("button", { name: "Salir" }));
     expect(onOpenContract).toHaveBeenCalledWith(42);
+  });
+
+  it("si el plan ya no admite otro contrato lo avisa al panel y deja la revisión como estaba", async () => {
+    const onLimiteDeContratos = vi.fn();
+    await hastaLaRevision(lectura(), { onLimiteDeContratos });
+    await resolverTodo();
+    const rechazo = new ApiError(409, "limit", ERROR.PLAN_ACTIVE_CONTRACT_LIMIT_REACHED, null, { limit: 2, current: 2, plan: "FREE" });
+    mockOnboard.mockRejectedValueOnce(rechazo);
+    await userEvent.click(crear());
+
+    await waitFor(() => expect(onLimiteDeContratos).toHaveBeenCalledWith(rechazo));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(crear()).toBeEnabled();
+    expect(onComplete).not.toHaveBeenCalled();
+  });
+
+  it("sin quien atienda el límite, lo dice en línea", async () => {
+    await hastaLaRevision();
+    await resolverTodo();
+    mockOnboard.mockRejectedValueOnce(new ApiError(409, "limit", ERROR.PLAN_ACTIVE_CONTRACT_LIMIT_REACHED, null, { limit: 2, current: 2, plan: "FREE" }));
+    await userEvent.click(crear());
+    expect(await screen.findByRole("alert")).toHaveTextContent(/máximo de contratos activos/);
   });
 
   it("un error inesperado no muestra el texto técnico y deja reintentar", async () => {

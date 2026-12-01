@@ -30,6 +30,10 @@ vi.mock("@/lib/backend-client", () => ({
   },
 }));
 
+// La sección Plan tiene sus propios tests (plan-section.test.tsx): acá se la deja afuera para que
+// sus avisos de carga no se mezclen con los de recordatorios y cuenta.
+vi.mock("@/components/dashboard/PlanSection", () => ({ default: () => null }));
+
 import { AlquiaBackendClient } from "@/lib/backend-client";
 const mockGet = vi.mocked(AlquiaBackendClient.users.getReminderSettings);
 const mockUpdate = vi.mocked(AlquiaBackendClient.users.updateReminderSettings);

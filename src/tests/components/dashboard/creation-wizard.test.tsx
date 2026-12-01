@@ -1457,7 +1457,7 @@ describe("asistente de contrato · revisión y errores del alta", () => {
   const crear = () => userEvent.click(screen.getByRole("button", { name: "Crear contrato" }));
 
   /** Llega a la revisión con propiedad e inquilino existentes. */
-  async function irALaRevision(props: { onOpenContract?: (id: number) => void } = {}) {
+  async function irALaRevision(props: Partial<React.ComponentProps<typeof CreationWizard>> = {}) {
     renderContratoAMano(props);
     await userEvent.click(await screen.findByRole("radio", { name: /Mitre 78/ }));
     await seguir();
@@ -1673,6 +1673,31 @@ describe("asistente de contrato · revisión y errores del alta", () => {
       expect(screen.queryByRole("button", { name: "Ver ese contrato" })).not.toBeInTheDocument();
       await userEvent.click(screen.getByRole("button", { name: "Elegir otra propiedad" }));
       expect(screen.getByText("Paso 1 de 7")).toBeInTheDocument();
+    });
+  });
+
+  describe("plan al límite (ALQ-238)", () => {
+    const rechazo = () => new ApiError(409, "limit", ERROR.PLAN_ACTIVE_CONTRACT_LIMIT_REACHED, null, { limit: 2, current: 2, plan: "FREE" });
+
+    it("avisa al panel para que abra el cartel y deja el asistente como estaba, listo para volver a intentar", async () => {
+      mockCrearContrato.mockRejectedValueOnce(rechazo());
+      const onLimiteDeContratos = vi.fn();
+      await irALaRevision({ onLimiteDeContratos });
+      await crear();
+
+      await waitFor(() => expect(onLimiteDeContratos).toHaveBeenCalledTimes(1));
+      expect(onLimiteDeContratos.mock.calls[0][0]).toBeInstanceOf(ApiError);
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Crear contrato" })).toBeEnabled();
+      expect(onComplete).not.toHaveBeenCalled();
+    });
+
+    it("sin quien atienda el límite, lo dice en línea", async () => {
+      mockCrearContrato.mockRejectedValueOnce(rechazo());
+      await irALaRevision({});
+      await crear();
+
+      expect(await screen.findByRole("alert")).toHaveTextContent("máximo de contratos activos");
     });
   });
 
