@@ -8,6 +8,7 @@ import { Cargando } from "@/components/ui/Spinner";
 import DashboardNav from "@/components/dashboard/DashboardNav";
 import Tutorial from "@/components/dashboard/Tutorial";
 import ReportarProblema from "@/components/dashboard/ReportarProblema";
+import BannerDePlan from "@/components/dashboard/BannerDePlan";
 
 export default function DashboardLayout({
   children,
@@ -37,7 +38,7 @@ export default function DashboardLayout({
         <DashboardNav />
         <Tutorial auto />
         <ReportarProblema />
-        <main className="flex flex-1 flex-col">{children}</main>
+        <main className="flex flex-1 flex-col"><BannerDePlan />{children}</main>
       </div>
     </ThemeProvider>
   );

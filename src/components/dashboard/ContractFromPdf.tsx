@@ -22,6 +22,7 @@ import { activarAvisosDelInquilino, type ResultadoDelAlta } from "@/lib/crear-co
 import { CartelAvisosInquilino } from "@/components/dashboard/AvisosInquilino";
 import type { ContractImportResponse } from "@/lib/backend-types";
 import { ApiError } from "@/lib/api";
+import { esLimiteDeContratos } from "@/lib/suscripcion";
 import {
   ERROR,
   copyDeError,
@@ -229,13 +230,15 @@ function PantallaCreadoSinPdf({ contratoId, onOpenContract, onComplete, avisos }
   );
 }
 
-export default function ContractFromPdf({ onBack, onManual, onClose, onComplete, onOpenContract }: Readonly<{
+export default function ContractFromPdf({ onBack, onManual, onClose, onComplete, onOpenContract, onLimiteDeContratos }: Readonly<{
   onBack: () => void;
   onManual: (borrador?: Borrador) => void;
   onClose: () => void;
   onComplete: (resultado?: ResultadoDelAlta) => void;
   /** Para ir al contrato recién creado cuando no se pudo adjuntar el PDF. */
   onOpenContract?: (contratoId: number) => void;
+  /** El plan ya no admite otro contrato activo: el panel abre el cartel de límite y esta lectura queda como estaba. Sin esto, error en línea. */
+  onLimiteDeContratos?: (err: ApiError) => void;
 }>) {
   const [fase, setFase] = useState<Fase>("subir");
   const [archivo, setArchivo] = useState<File | null>(null);
@@ -499,6 +502,7 @@ export default function ContractFromPdf({ onBack, onManual, onClose, onComplete,
 
   function conAvisoDelAlta(err: unknown) {
     if (err instanceof ApiError) {
+      if (onLimiteDeContratos && esLimiteDeContratos(err)) return onLimiteDeContratos(err);
       if (err.type === ERROR.ELAPSED_INVOICES_DECISION_REQUIRED) return preguntarOtraVezLasCuotas(err, true);
       if (err.type === ERROR.ELAPSED_PAID_THROUGH_OUT_OF_RANGE) return preguntarOtraVezLasCuotas(err, true);
       const existente = idDelInquilinoExistente(err);

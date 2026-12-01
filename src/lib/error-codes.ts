@@ -67,6 +67,10 @@ export const ERROR = {
   ABL_RECEIPT_TOO_LARGE: "urn:alquia:error:abl-receipt-too-large",
   ABL_RECEIPT_UNSUPPORTED_TYPE: "urn:alquia:error:abl-receipt-unsupported-type",
   WEAK_PASSWORD: "urn:alquia:error:weak-password",
+  PLAN_ACTIVE_CONTRACT_LIMIT_REACHED: "urn:alquia:error:plan-active-contract-limit-reached",
+  TRIAL_NOT_AVAILABLE: "urn:alquia:error:trial-not-available",
+  PLAN_NOT_AVAILABLE: "urn:alquia:error:plan-not-available",
+  PAYMENT_DECLINED: "urn:alquia:error:payment-declined",
 } as const;
 
 export type ErrorType = (typeof ERROR)[keyof typeof ERROR];
@@ -152,6 +156,11 @@ const COPY: Record<string, string> = {
   [ERROR.ABL_RECEIPT_TOO_LARGE]: "El comprobante pesa más de 10 MB. Adjunte un archivo más liviano.",
   [ERROR.ABL_RECEIPT_UNSUPPORTED_TYPE]: "El tipo de archivo no es compatible. Use PDF, PNG, JPG o WebP.",
   [ERROR.WEAK_PASSWORD]: "La contraseña no es lo suficientemente segura. Probá con una diferente.",
+  [ERROR.PLAN_ACTIVE_CONTRACT_LIMIT_REACHED]:
+    "Su plan ya llegó al máximo de contratos activos. Para cargar otro, cambie de plan o finalice uno de los vigentes.",
+  [ERROR.TRIAL_NOT_AVAILABLE]: "Ya usó la prueba gratis. Puede elegir un plan para seguir.",
+  [ERROR.PLAN_NOT_AVAILABLE]: "Ese plan todavía no está disponible.",
+  [ERROR.PAYMENT_DECLINED]: "Se rechazó el pago. No se cobró nada y su plan no cambió. Inténtelo de nuevo.",
 };
 
 export const FALLBACK = "No se pudo completar la acción. Inténtelo de nuevo más tarde.";

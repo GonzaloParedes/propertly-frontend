@@ -6,6 +6,7 @@ import { cuitValido, formatearCuit, soloDigitos } from "@/lib/cuit";
 import { errorDeTelefono, soloDigitosTelefono, telefonoValido } from "@/lib/telefono";
 import { ApiError, AuthExpiredError } from "@/lib/api";
 import { ERROR, copyDeError, idDelContratoActivo, idDelInquilinoExistente } from "@/lib/error-codes";
+import { esLimiteDeContratos } from "@/lib/suscripcion";
 import { AlquiaBackendClient } from "@/lib/backend-client";
 import type { ContractDraft, Currency, PropertyCategory, PropertyDraft, PropertyRequest, PropertyResponse, TenantRequest, TenantResponse } from "@/lib/backend-types";
 import { CATEGORIAS, detallePropiedad } from "@/lib/propiedad";
@@ -113,7 +114,7 @@ function mensajeDeErrorContrato(err: unknown): string {
   if (err instanceof ApiError && err.type === ERROR.PROPERTY_HAS_ACTIVE_CONTRACT) {
     return "Esa propiedad ya tiene un contrato vigente. Finalícelo antes de crear otro.";
   }
-  if (err instanceof ApiError && (err.type === ERROR.ELAPSED_INVOICES_DECISION_REQUIRED || err.type === ERROR.ELAPSED_PAID_THROUGH_OUT_OF_RANGE)) {
+  if (err instanceof ApiError && (err.type === ERROR.ELAPSED_INVOICES_DECISION_REQUIRED || err.type === ERROR.ELAPSED_PAID_THROUGH_OUT_OF_RANGE || err.type === ERROR.PLAN_ACTIVE_CONTRACT_LIMIT_REACHED)) {
     return copyDeError(err);
   }
   if (err instanceof ApiError && err.status === 400) {
@@ -809,6 +810,11 @@ type PropsDelAsistente = Readonly<{
   onDraftKept?: () => void;
   /** Se descartó el borrador desde el asistente. */
   onDraftDiscarded?: () => void;
+  /**
+   * El backend rechazó el alta porque el plan ya no admite otro contrato activo (ALQ-238). El panel abre
+   * el cartel de límite; el asistente queda como estaba, con su borrador. Sin esto se muestra el error en línea.
+   */
+  onLimiteDeContratos?: (err: ApiError) => void;
 }>;
 
 type BorradorRetomado = { draft: ContractDraft; estado: EstadoDelBorrador } | { draft: PropertyDraft; estado: EstadoDelBorradorDePropiedad };
@@ -1141,7 +1147,7 @@ function documentoDelRetomando(retomando: BorradorRetomado | undefined) {
   return retomando.draft.document;
 }
 
-function Asistente({ kind: tipo, onClose, onComplete, onOpenContract, demo = false, initialPropertyId, retomando, onReloadDraft, onDraftKept, onDraftDiscarded }: Omit<PropsDelAsistente, "draftId"> & Readonly<{
+function Asistente({ kind: tipo, onClose, onComplete, onOpenContract, demo = false, initialPropertyId, retomando, onReloadDraft, onDraftKept, onDraftDiscarded, onLimiteDeContratos }: Omit<PropsDelAsistente, "draftId"> & Readonly<{
   /** El borrador con el que se retoma: el asistente arranca con lo que tenía. */
   retomando?: BorradorRetomado;
   /** Cargar la versión de otro dispositivo: vuelve a armar el asistente con ella. */
@@ -1439,6 +1445,11 @@ function Asistente({ kind: tipo, onClose, onComplete, onOpenContract, demo = fal
   }
 
   function mostrarErrorDeAlta(err: unknown) {
+    if (onLimiteDeContratos && esLimiteDeContratos(err)) {
+      onLimiteDeContratos(err as ApiError);
+      setGuardando(false);
+      return;
+    }
     repreguntarCuotas(err);
     const destino = destinoDelErrorDeAlta(err);
     if (destino.tipo === "conflicto") {
@@ -1654,6 +1665,7 @@ function Asistente({ kind: tipo, onClose, onComplete, onOpenContract, demo = fal
       if (b.inquilinoId !== null) { setInquilinoId(b.inquilinoId); setInquilinoNuevo(false); }
     };
     const alternar = {
+      onLimiteDeContratos,
       onBack: () => setModo("elegir"),
       onManual: (b?: BorradorDePdf) => { if (b) aplicarBorradorDePdf(b); setModoElegido("manual"); setModo("manual"); },
       onClose,
