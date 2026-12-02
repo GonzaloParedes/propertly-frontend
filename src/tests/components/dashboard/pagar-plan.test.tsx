@@ -23,6 +23,12 @@ vi.mock("@/lib/suscripcion", async (importOriginal) => ({
 
 const api = vi.mocked(SuscripcionApi);
 
+vi.mock("@/lib/analytics", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/analytics")>()),
+  track: vi.fn(),
+}));
+import { track } from "@/lib/analytics";
+
 /** Basic con la prueba ya usada y 2 de 2 contratos: el checkout cobra de verdad. */
 const BASIC_SIN_PRUEBA: Suscripcion = { ...SUB_BASIC, trialAvailable: false, activeContracts: 2 };
 const BASIC_CON_PRUEBA: Suscripcion = { ...SUB_BASIC, activeContracts: 2 };
@@ -418,5 +424,40 @@ describe("carga", () => {
   it("vuelve a Configuración con un enlace", async () => {
     abrir();
     expect(await screen.findByRole("link", { name: "Volver a Configuración" })).toHaveAttribute("href", "/dashboard/configuracion#plan");
+  });
+});
+
+describe("analítica (ALQ-249)", () => {
+  it("Ultra anual: registra subscription_started con plan y período, y activated si queda activo", async () => {
+    api.pagar.mockResolvedValue({ ...SUB_ULTRA, billingPeriod: "YEARLY" });
+    abrir(BASIC_SIN_PRUEBA);
+    await screen.findByRole("heading", { name: "Elija su plan" });
+    await userEvent.click(screen.getByRole("button", { name: /Anual/ }));
+    await userEvent.click(tarjeta("Ultra").getByRole("button", { name: "Elegir Ultra" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Confirmar y activar" }));
+    await waitFor(() => expect(push).toHaveBeenCalled());
+    expect(track).toHaveBeenCalledWith("subscription_started", { plan: "ULTRA", billing_period: "YEARLY" });
+    expect(track).toHaveBeenCalledWith("subscription_activated", { plan: "ULTRA", billing_period: "YEARLY" });
+    // Ni montos ni nada del medio de pago.
+    expect(JSON.stringify(vi.mocked(track).mock.calls)).not.toMatch(/\d{4,}|mock_ok|tarjeta/);
+  });
+
+  it("con Mercado Pago sólo registra started (la activación llega al volver)", async () => {
+    api.pagar.mockResolvedValue({ ...BASIC_SIN_PRUEBA, simulatedBilling: false, status: "PENDING_PAYMENT", redirectUrl: "https://www.mercadopago.com.ar/x" });
+    abrir({ ...BASIC_SIN_PRUEBA, simulatedBilling: false });
+    await elegir("Pro", "Elegir Pro");
+    await userEvent.click(await screen.findByRole("button", { name: "Continuar a Mercado Pago" }));
+    await waitFor(() => expect(irAUrl).toHaveBeenCalled());
+    expect(track).toHaveBeenCalledTimes(1);
+    expect(track).toHaveBeenCalledWith("subscription_started", { plan: "PRO", billing_period: "MONTHLY" });
+  });
+
+  it("un pago rechazado no registra nada", async () => {
+    api.pagar.mockRejectedValue(new ApiError(402, "x", ERROR.PAYMENT_DECLINED));
+    abrir(BASIC_SIN_PRUEBA);
+    await elegir("Pro", "Elegir Pro");
+    await userEvent.click(await screen.findByRole("button", { name: "Confirmar y activar" }));
+    await screen.findByRole("alert");
+    expect(track).not.toHaveBeenCalled();
   });
 });

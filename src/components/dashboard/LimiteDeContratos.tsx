@@ -7,6 +7,7 @@ import { Icon } from "@/components/ui/Icon";
 import { Spinner } from "@/components/ui/Spinner";
 import { ApiError } from "@/lib/api";
 import { copyDeError, ERROR } from "@/lib/error-codes";
+import { track } from "@/lib/analytics";
 import {
   DIAS_DE_PRUEBA,
   RUTA_DE_PAGO,
@@ -94,6 +95,7 @@ export default function LimiteDeContratos({ datos, onPruebaIniciada, onClose }: 
     try {
       const nueva = await SuscripcionApi.iniciarPrueba("PRO");
       avisarCambioDeSuscripcion(nueva);
+      track("subscription_started", { plan: "PRO", trial: true });
       onPruebaIniciada(nueva);
     } catch (err) {
       if (err instanceof ApiError && err.type === ERROR.TRIAL_NOT_AVAILABLE) setPruebaDisponible(false);

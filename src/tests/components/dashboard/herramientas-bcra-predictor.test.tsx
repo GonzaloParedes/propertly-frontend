@@ -21,6 +21,12 @@ vi.mock("@/components/dashboard/RentComparablesPanel", () => ({ default: () => n
 import { AlquiaBackendClient } from "@/lib/backend-client";
 const client = vi.mocked(AlquiaBackendClient, true);
 
+vi.mock("@/lib/analytics", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/analytics")>()),
+  track: vi.fn(),
+}));
+import { track } from "@/lib/analytics";
+
 const CUIT_VALIDO = "20123456786";
 
 const TENANTS: TenantResponse[] = [
@@ -188,5 +194,57 @@ describe("PredictorDeAlquiler", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Otra propiedad" }));
     expect(screen.getByRole("combobox", { name: "Buscar la dirección" })).toBeInTheDocument();
+  });
+});
+
+describe("analítica (ALQ-249)", () => {
+  beforeEach(() => vi.mocked(track).mockClear());
+
+  it("la consulta BCRA exitosa registra tool_used bcra, sin el CUIT", async () => {
+    client.tools.creditCheck.mockResolvedValue({
+      noDebtsReported: true, denominacion: null, worstSituation: null, entityCount: null,
+      totalAmountPesos: null, hasLegalSituation: false, hasJudicialProcess: false, latestPeriod: null,
+    });
+    render(<ConsultaBcra />);
+    fireEvent.change(screen.getByRole("textbox", { name: "CUIT o CUIL" }), { target: { value: CUIT_VALIDO } });
+    fireEvent.click(screen.getByRole("button", { name: /Consultar/ }));
+    await screen.findByText("Sin deudas informadas");
+    expect(track).toHaveBeenCalledTimes(1);
+    expect(track).toHaveBeenCalledWith("tool_used", { tool: "bcra" });
+  });
+
+  it("la consulta BCRA fallida no registra nada", async () => {
+    client.tools.creditCheck.mockRejectedValue(new ApiError(503, "x", ERROR.BCRA_UNAVAILABLE));
+    render(<ConsultaBcra />);
+    fireEvent.change(screen.getByRole("textbox", { name: "CUIT o CUIL" }), { target: { value: CUIT_VALIDO } });
+    fireEvent.click(screen.getByRole("button", { name: /Consultar/ }));
+    await screen.findByRole("link", { name: "el sitio del BCRA" });
+    expect(track).not.toHaveBeenCalled();
+  });
+
+  it("estimar una propiedad suya registra tool_used predictor", async () => {
+    client.properties.list.mockResolvedValue([{ id: 7, street: "Mitre", number: "78", city: "San Isidro" } as PropertyResponse]);
+    client.properties.getRentEstimate.mockResolvedValue(ESTIMATE);
+    render(<PredictorDeAlquiler />);
+    fireEvent.click(await screen.findByRole("button", { name: "Mitre 78" }));
+    fireEvent.click(screen.getByRole("button", { name: /Sugerir alquiler/ }));
+    await waitFor(() => expect(track).toHaveBeenCalledWith("tool_used", { tool: "predictor" }), { timeout: 6000 });
+    expect(track).toHaveBeenCalledTimes(1);
+  });
+
+  it("estimar con carga rápida registra tool_used predictor", async () => {
+    client.addressLookup.autocomplete.mockResolvedValue([{ reference: "r1", label: "Lavalle 950, CABA" }]);
+    client.addressLookup.resolve.mockResolvedValue({
+      street: "Lavalle", number: "950", city: "CABA", province: "Ciudad Autónoma de Buenos Aires", postalCode: null, latitude: -34.6, longitude: -58.4,
+    } as never);
+    client.tools.rentEstimate.mockResolvedValue(ESTIMATE);
+    render(<PredictorDeAlquiler />);
+    await screen.findByRole("button", { name: /Sugerir alquiler/ });
+    fireEvent.change(screen.getByRole("combobox", { name: "Buscar la dirección" }), { target: { value: "Lavalle 950" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Lavalle 950, CABA" }));
+    await screen.findByText("Lavalle 950");
+    fireEvent.change(screen.getByRole("textbox", { name: "Metros cubiertos" }), { target: { value: "55" } });
+    fireEvent.click(screen.getByRole("button", { name: /Sugerir alquiler/ }));
+    await waitFor(() => expect(track).toHaveBeenCalledWith("tool_used", { tool: "predictor" }), { timeout: 6000 });
   });
 });

@@ -8,6 +8,7 @@ import { Icon } from "@/components/ui/Icon";
 import { Cargando, Spinner } from "@/components/ui/Spinner";
 import { useToast } from "@/components/ui/Toast";
 import { copyDeError } from "@/lib/error-codes";
+import { track } from "@/lib/analytics";
 import { irAUrl } from "@/lib/navegacion";
 import { formatearDiaMes, formatearFecha, formatearMonto } from "@/lib/formato";
 import {
@@ -234,6 +235,9 @@ export default function PagarPlan({ planInicial, periodoInicial }: Readonly<{ pl
         ...(simulado ? { paymentMethodToken: rechazar ? "mock_decline" as const : "mock_ok" as const } : {}),
       });
       avisarCambioDeSuscripcion(nueva);
+      // Sólo plan y período: ni montos ni datos de pago. Con Mercado Pago, `subscription_activated` sale al volver (RetornoDePago).
+      track("subscription_started", { plan: plan.code as PlanDePago, billing_period: periodo });
+      if (!nueva.redirectUrl && nueva.status === "ACTIVE") track("subscription_activated", { plan: nueva.plan, billing_period: periodo });
       // Con Mercado Pago el pago se hace allá: se sale de la app y se queda esperando (el botón sigue ocupado hasta que cambia la página).
       if (nueva.redirectUrl) return irAUrl(nueva.redirectUrl);
       const contratos = nueva.limit === null ? "sin tope de contratos activos" : `con hasta ${nueva.limit} contratos activos`;

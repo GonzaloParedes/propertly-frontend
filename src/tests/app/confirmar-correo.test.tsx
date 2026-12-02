@@ -24,6 +24,12 @@ import { AlquiaBackendClient } from "@/lib/backend-client";
 const mockConfirmEmail = vi.mocked(AlquiaBackendClient.auth.confirmEmail);
 const mockResendVerification = vi.mocked(AlquiaBackendClient.auth.resendVerification);
 
+vi.mock("@/lib/analytics", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/analytics")>()),
+  track: vi.fn(),
+}));
+import { track } from "@/lib/analytics";
+
 beforeEach(() => {
   vi.resetAllMocks();
   searchParams = new URLSearchParams();
@@ -82,5 +88,26 @@ describe("con token en la URL", () => {
     expect(
       await screen.findByText(/le enviamos un enlace nuevo/i)
     ).toBeInTheDocument();
+  });
+});
+
+describe("analítica (ALQ-249)", () => {
+  beforeEach(() => {
+    searchParams = new URLSearchParams("token=abc123");
+  });
+
+  it("registra email_verified, sin el token, cuando la verificación sale bien", async () => {
+    mockConfirmEmail.mockResolvedValueOnce(undefined);
+    render(<ConfirmarCorreoPage />);
+    await screen.findByText("Correo verificado");
+    expect(track).toHaveBeenCalledTimes(1);
+    expect(track).toHaveBeenCalledWith("email_verified");
+  });
+
+  it("no registra nada si el enlace es inválido", async () => {
+    mockConfirmEmail.mockRejectedValueOnce(new ApiError(400, "Bad Request", ERROR.INVALID_OR_EXPIRED_TOKEN));
+    render(<ConfirmarCorreoPage />);
+    await screen.findByText("No pudimos verificar su correo");
+    expect(track).not.toHaveBeenCalled();
   });
 });

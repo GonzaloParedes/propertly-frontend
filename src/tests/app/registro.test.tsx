@@ -10,6 +10,12 @@ vi.mock("@/lib/api", async (importOriginal) => {
 import { apiPost, ApiError } from "@/lib/api";
 const mockApiPost = vi.mocked(apiPost);
 
+vi.mock("@/lib/analytics", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/analytics")>()),
+  track: vi.fn(),
+}));
+import { track } from "@/lib/analytics";
+
 beforeEach(() => {
   vi.resetAllMocks();
 });
@@ -324,3 +330,20 @@ describe("estados de error", () => {
   });
 });
 
+describe("analítica (ALQ-249)", () => {
+  it("registra user_registered, sin datos personales, cuando el alta sale bien", async () => {
+    mockApiPost.mockResolvedValueOnce({});
+    render(<RegistroPage />);
+    await fillAndSubmit();
+    await waitFor(() => expect(track).toHaveBeenCalledWith("user_registered"));
+    expect(track).toHaveBeenCalledTimes(1);
+  });
+
+  it("no registra nada si el alta falla", async () => {
+    mockApiPost.mockRejectedValueOnce(new ApiError(400, "Bad Request"));
+    render(<RegistroPage />);
+    await fillAndSubmit();
+    await screen.findByRole("alert");
+    expect(track).not.toHaveBeenCalled();
+  });
+});
