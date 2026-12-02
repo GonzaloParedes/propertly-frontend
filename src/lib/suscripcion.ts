@@ -88,6 +88,81 @@ export const SuscripcionApi = {
   reanudar: () => apiPost<Suscripcion>("/users/me/subscription/resume"),
 };
 
+// --- Planes públicos (ALQ-245: Basic / Pro / Ultra) ---
+
+export type CodigoDePlanPublico = "BASIC" | "PRO" | "ULTRA";
+
+/**
+ * Un plan de `GET /plans` con la grilla Basic / Pro / Ultra. Pro tiene precio fijo (`extraContractAmount` 0); Ultra
+ * incluye 20 contratos y cobra `extraContractAmount` por cada uno de más, sin tope (`maxContracts` nulo).
+ */
+export interface PlanPublico {
+  code: CodigoDePlanPublico;
+  includedContracts: number;
+  maxContracts: number | null;
+  monthly: PrecioDePlan;
+  yearly: PrecioDePlan;
+}
+
+/**
+ * Los precios de ALQ-245, pesos con IVA. Son el respaldo de la landing cuando `GET /plans` no responde o el
+ * entorno no tiene `NEXT_PUBLIC_API_URL`: lo que se promete siempre tiene un número. Un único lugar donde
+ * cambiarlos si el contrato cambia; la lista pública los reemplaza apenas el backend contesta.
+ */
+export const PLANES_DE_RESPALDO: readonly PlanPublico[] = [
+  { code: "BASIC", includedContracts: 2, maxContracts: 2, monthly: { baseAmount: 0, extraContractAmount: 0 }, yearly: { baseAmount: 0, extraContractAmount: 0 } },
+  { code: "PRO", includedContracts: 10, maxContracts: 10, monthly: { baseAmount: 15000, extraContractAmount: 0 }, yearly: { baseAmount: 150000, extraContractAmount: 0 } },
+  { code: "ULTRA", includedContracts: 20, maxContracts: null, monthly: { baseAmount: 25000, extraContractAmount: 5000 }, yearly: { baseAmount: 250000, extraContractAmount: 50000 } },
+];
+
+function esPrecio(valor: unknown): valor is PrecioDePlan {
+  const p = valor as PrecioDePlan | null;
+  return typeof p?.baseAmount === "number" && typeof p?.extraContractAmount === "number";
+}
+
+function esPlanPublico(valor: unknown, codigo: CodigoDePlanPublico): valor is PlanPublico {
+  const p = valor as PlanPublico | null;
+  return p?.code === codigo && typeof p.includedContracts === "number"
+    && (p.maxContracts === null || typeof p.maxContracts === "number") && esPrecio(p.monthly) && esPrecio(p.yearly);
+}
+
+/** Los tres planes, en orden. Lo que la respuesta trae mal formado o no trae se reemplaza por el respaldo, plan por plan. */
+export function planesORespaldo(respuesta: unknown): PlanPublico[] {
+  const lista = Array.isArray(respuesta) ? respuesta : [];
+  return PLANES_DE_RESPALDO.map((respaldo) => lista.find((plan) => esPlanPublico(plan, respaldo.code)) ?? respaldo);
+}
+
+export function planPublico(planes: readonly PlanPublico[], codigo: CodigoDePlanPublico): PlanPublico {
+  return planes.find((plan) => plan.code === codigo) ?? PLANES_DE_RESPALDO.find((plan) => plan.code === codigo)!;
+}
+
+const NOMBRES_PUBLICOS: Record<CodigoDePlanPublico, string> = { BASIC: "Basic", PRO: "Pro", ULTRA: "Ultra" };
+
+export function nombreDelPlanPublico(codigo: CodigoDePlanPublico): string {
+  return NOMBRES_PUBLICOS[codigo];
+}
+
+/** Lo que cuesta un plan para `activos` contratos activos: el precio base más, en Ultra, cada contrato de más. */
+export function costoDelPlanPublico(plan: PlanPublico, periodo: PeriodoDeCobro, activos: number): number {
+  const precio = periodo === "YEARLY" ? plan.yearly : plan.monthly;
+  const demas = plan.maxContracts === null ? Math.max(0, activos - plan.includedContracts) : 0;
+  return precio.baseAmount + demas * precio.extraContractAmount;
+}
+
+export interface Recomendacion {
+  plan: PlanPublico;
+  /** Contratos activos por encima de los incluidos (sólo Ultra los cobra). */
+  demas: number;
+  costo: number;
+}
+
+/** El plan que le conviene a quien tiene `activos` contratos activos: el más barato que los admite. */
+export function recomendarPlan(planes: readonly PlanPublico[], activos: number, periodo: PeriodoDeCobro): Recomendacion {
+  const [basic, pro, ultra] = (["BASIC", "PRO", "ULTRA"] as const).map((codigo) => planPublico(planes, codigo));
+  const plan = activos <= basic.includedContracts ? basic : activos <= pro.includedContracts ? pro : ultra;
+  return { plan, demas: plan.maxContracts === null ? Math.max(0, activos - plan.includedContracts) : 0, costo: costoDelPlanPublico(plan, periodo, activos) };
+}
+
 // --- Constantes del producto ---
 
 export const DIAS_DE_PRUEBA = 30;

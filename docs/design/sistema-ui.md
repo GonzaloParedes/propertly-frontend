@@ -288,6 +288,34 @@ días restantes o total del checkout): un ajuste del contrato con el backend es 
 - **Pendiente:** el menú lateral no marca «Configuración» en esta ruta (vive fuera de
   `/dashboard/configuracion`); el enlace «Volver a Configuración» es el camino de vuelta.
 
+### 13 · Precios en la landing y selector de planes (ALQ-100, ALQ-245)
+
+- **Tres planes, Basic / Pro / Ultra, y un solo componente.** `PlanPicker` (`src/components/planes/`) es el
+  selector que usan la landing y «Cambiar de plan» en la app: una tarjeta por plan, el interruptor
+  mensual/anual, el recomendador por alquileres activos y «Todos los planes incluyen». Cambia sólo lo que
+  le pasa quien lo usa (`actual`, `accionDe`, `activosIniciales`, `aviso`); sus estilos (`plan-picker.css`)
+  no dependen de `.lp-*` ni de `.owner-*`, así que se ve igual en los dos lados.
+- **Tarjetas, no tabla:** el visitante compara tres decisiones. Pro va destacado con anillo índigo de 2 px (el
+  «estado elegido», regla 8); la tarjeta que recomienda el recomendador lleva anillo lila y el chip «Le
+  conviene» (que gana sobre «El más elegido»). No hay tabla de funciones: todos los planes tienen todas las
+  funciones y lo único que cambia (recibos con marca en Basic, sin tope en Ultra) está en la tarjeta.
+- **Sin contratos extra para elegir.** Basic y Pro tienen tope fijo; Ultra incluye 20 y cada alquiler activo
+  de más suma $5.000 al mes (o $50.000 al año), medido en cada cobro. No hay contador de extras en ningún lado.
+- **Los precios salen de `GET /plans`**, leído en el servidor y revalidado cada hora (`planesPublicos`).
+  Sin `NEXT_PUBLIC_API_URL`, o si el backend falla, tarda más de 3 s o contesta mal, se usan los de
+  ALQ-245 (`PLANES_DE_RESPALDO` en `suscripcion.ts`, el único lugar). Plan por plan: uno mal formado no
+  tira los otros. La landing siempre sale con un precio.
+- **Sólo lo que la app hace hoy:** nada de WhatsApp ni de soporte con prioridad. Recibos «sin marca» en Pro y
+  Ultra sí (el backend marca sólo los de Basic).
+- **Recomendador:** 1 a 40 alquileres. Hasta 2 Basic, hasta 10 Pro, más Ultra con sus extras; sigue el período
+  elegido. Es un `<input type="range">` nativo (no un `<select>`; la regla 3 no lo alcanza) de 48 px de alto.
+- **En la landing** los botones son enlaces a `/registro`: «Crear cuenta gratis» en Basic y «Probar 30 días
+  gratis» en Pro y Ultra, con la nota de que el primer cobro es cuando termina la prueba.
+- **`/precios`** es la misma sección con el nav y el pie de la landing; en esa página las otras anclas
+  apuntan a `/#…`. «Precios» está en el header, el menú del celular y el pie, y en el sitemap.
+- **Preguntas:** «¿Cuánto cuesta?» toma el precio de los mismos planes y enlaza a la sección; se suman el
+  tercer contrato, qué cuenta como contrato activo y cancelar.
+
 ---
 
 ## Comportamiento responsive

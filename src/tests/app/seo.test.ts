@@ -8,6 +8,7 @@ describe("con NEXT_PUBLIC_SITE_URL configurada", () => {
   it("el sitemap lista las páginas públicas con URL absoluta", () => {
     expect(sitemap().map((p) => p.url)).toEqual([
       "https://alquia.example",
+      "https://alquia.example/precios",
       "https://alquia.example/registro",
       "https://alquia.example/login",
     ]);

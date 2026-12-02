@@ -402,6 +402,16 @@ describe("contratos vigentes", () => {
 // --- Contratos a medio cargar ---
 
 describe("borradores en «Requieren su acción»", () => {
+  // Mediodía en Argentina: «hace N días» se cuenta en el calendario argentino y, cerca de la
+  // medianoche UTC, una fecha armada en UTC caería en otro día.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-24T15:00:00Z"));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   const seccionDeAcciones = async () => (await screen.findByRole("heading", { name: "Requieren su acción" })).closest("section")!;
 
   it("cada borrador es un aviso con su nombre, hace cuánto se editó y las acciones Continuar y Descartar", async () => {
@@ -553,6 +563,16 @@ describe("borradores en «Requieren su acción»", () => {
 // --- Propiedades a medio cargar ---
 
 describe("borradores de propiedad en «Requieren su acción»", () => {
+  // Mediodía en Argentina: «hace N días» se cuenta en el calendario argentino y, cerca de la
+  // medianoche UTC, una fecha armada en UTC caería en otro día.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-24T15:00:00Z"));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   const seccionDeAcciones = async () => (await screen.findByRole("heading", { name: "Requieren su acción" })).closest("section")!;
 
   it("cada borrador de propiedad es un aviso con su nombre, cuándo se editó y las acciones Continuar y Descartar", async () => {

@@ -200,7 +200,7 @@ export default function PlanSection() {
       {estado && <p className="owner-card__copy">{estado}</p>}
       <UsoDeContratos suscripcion={s} />
       <Detalle suscripcion={s} />
-      {s.simulatedBilling && <p className="owner-plan__simulado" role="note"><Icon name="alert" size={18} /><span>Facturación de prueba: los cobros de este plan son simulados y no se mueve dinero.</span></p>}
+      {s.simulatedBilling && (pagado || s.status === "TRIALING" || s.paymentMethodOnFile) && <p className="owner-plan__simulado" role="note"><Icon name="alert" size={18} /><span>Facturación de prueba: los cobros de este plan son simulados y no se mueve dinero.</span></p>}
       {confirmando
         ? <ConfirmarCancelacion suscripcion={s} ocupado={ocupado === "cancelar"} error={errorAlCancelar} onConfirmar={() => void cancelar()} onVolver={() => { setConfirmando(false); setErrorAlCancelar(null); }} />
         : <div className="owner-plan__acciones">

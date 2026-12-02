@@ -1,7 +1,8 @@
 import { render, screen } from "@/tests/render";
 import BannerDePlan from "@/components/dashboard/BannerDePlan";
 import { ApiError } from "@/lib/api";
-import { SuscripcionApi, type Suscripcion } from "@/lib/suscripcion";
+import { hoyEnArgentina } from "@/lib/formato";
+import { SuscripcionApi, sumarDias, type Suscripcion } from "@/lib/suscripcion";
 import { GRATIS, PROPIETARIO } from "@/tests/suscripcion-datos";
 
 vi.mock("@/lib/suscripcion", async (importOriginal) => ({
@@ -12,7 +13,7 @@ vi.mock("@/lib/suscripcion", async (importOriginal) => ({
 const obtener = vi.mocked(SuscripcionApi.obtener);
 
 function enDias(dias: number): string {
-  return new Date(Date.now() + dias * 86_400_000).toISOString().slice(0, 10);
+  return sumarDias(hoyEnArgentina(), dias);
 }
 
 function conSuscripcion(suscripcion: Suscripcion) {

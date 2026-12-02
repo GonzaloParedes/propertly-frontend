@@ -6,14 +6,15 @@ export function CtaFinal() {
     <div className="lp-wrap lp-final__inner">
       <h2 id="lp-final-titulo">Cargue su primera propiedad hoy.</h2>
       <div className="lp-final__accion">
-        <p>Es gratis y no le pedimos tarjeta.</p>
+        <p>Es gratis hasta 2 alquileres y no le pedimos tarjeta.</p>
         <Link href="/registro" className="owner-button lp-cta">Crear cuenta gratis</Link>
       </div>
     </div>
   </section>;
 }
 
-export function Pie() {
+export function Pie({ enPrecios = false }: Readonly<{ enPrecios?: boolean }>) {
+  const hacia = (ancla: string) => (enPrecios ? `/#${ancla}` : `#${ancla}`);
   return <footer className="lp-pie">
     <div className="lp-wrap">
       <div className="lp-pie__arriba">
@@ -23,8 +24,9 @@ export function Pie() {
         </div>
         <nav aria-label="Producto" className="lp-pie__columna">
           <p>Producto</p>
-          <a href="#como-funciona" className="lp-link lp-link--tinta">Cómo funciona</a>
-          <a href="#preguntas" className="lp-link lp-link--tinta">Preguntas frecuentes</a>
+          <a href={hacia("como-funciona")} className="lp-link lp-link--tinta">Cómo funciona</a>
+          <a href={enPrecios ? "#precios" : "/#precios"} className="lp-link lp-link--tinta">Precios</a>
+          <a href={hacia("preguntas")} className="lp-link lp-link--tinta">Preguntas frecuentes</a>
         </nav>
         <nav aria-label="Cuenta" className="lp-pie__columna">
           <p>Cuenta</p>

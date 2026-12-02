@@ -1,0 +1,74 @@
+/* Selector de planes compartido por la landing y la app (ALQ-245). Autocontenido: no depende de `.lp-*` ni de `.owner-*`,
+   sólo de los tokens de color y las fuentes globales. Radios 10 / 14 / 20 / 999, objetivos de 48 px, cortes en 900 y 620. */
+.pp { color: var(--tinta); font: 400 17px/1.55 var(--font-nunito-sans), "Segoe UI", Arial, sans-serif; }
+.pp h3, .pp b { font-family: var(--font-quicksand), "Trebuchet MS", "Segoe UI", sans-serif; }
+.pp :is(p, h3) { margin: 0; }
+.pp :is(button, a, input):focus-visible { outline: 3px solid var(--lila); outline-offset: 3px; }
+
+.pp-cabeza { display: flex; justify-content: flex-end; }
+.pp-periodo { display: inline-flex; padding: 4px; border-radius: 999px; background: var(--elev); box-shadow: inset 0 0 0 1px var(--borde); }
+.pp-periodo button { min-height: 48px; padding: 0 20px; border: 0; border-radius: 999px; background: transparent; color: var(--gris); cursor: pointer; font: 700 16px var(--font-nunito-sans), sans-serif; white-space: nowrap; }
+.pp-periodo button[aria-pressed="true"] { background: var(--indigo); color: #fff; }
+.pp-periodo em { font-style: normal; opacity: .9; }
+
+.pp-aviso { display: flex; align-items: center; gap: 10px; margin-top: 24px !important; padding: 12px 16px; border-radius: 14px; background: var(--indigo-suave); color: var(--indigo-osc); font-size: 15px; font-weight: 700; }
+.pp-aviso svg { flex: none; }
+
+.pp-planes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin-top: 24px; align-items: stretch; }
+.pp-plan { display: flex; min-width: 0; flex-direction: column; padding: 30px 26px 26px; border-radius: 20px; background: var(--elev); box-shadow: 0 1px 2px rgba(30,27,46,.04), 0 4px 12px -4px rgba(30,27,46,.07); }
+.pp-plan[data-recomendado] { box-shadow: inset 0 0 0 2px var(--lila), 0 1px 2px rgba(30,27,46,.04); }
+.pp-plan[data-destacado] { box-shadow: inset 0 0 0 2px var(--indigo), 0 1px 3px rgba(30,27,46,.04), 0 28px 64px -28px rgba(30,27,46,.32); }
+.pp-plan__tope { display: flex; min-height: 28px; align-items: center; justify-content: space-between; gap: 10px; }
+.pp .pp-plan__nombre { font: 700 26px/1.2 var(--font-quicksand), sans-serif; letter-spacing: -.01em; }
+.pp-chip { display: inline-flex; height: 26px; align-items: center; gap: 6px; padding: 0 10px; border-radius: 999px; background: var(--indigo-suave); color: var(--indigo); font-size: 13px; font-weight: 800; white-space: nowrap; }
+.pp-chip--exito { background: var(--exito-bg); color: var(--tinta); }
+.pp-chip--exito svg { color: var(--exito); }
+.pp-plan__para { min-height: 52px; margin-top: 6px !important; color: var(--gris); }
+.pp-plan__precio { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin-top: 18px !important; }
+.pp-plan__precio b { font: 700 44px/1 var(--font-quicksand), sans-serif; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.pp-plan__precio span { color: var(--gris); }
+.pp-plan__equivale { min-height: 24px; margin-top: 6px !important; color: var(--gris); font-size: 15px; }
+.pp-cupo { margin-top: 18px; padding: 16px; border-radius: 14px; background: var(--superficie); }
+.pp-cupo b { display: block; font: 700 21px/1.2 var(--font-quicksand), sans-serif; }
+.pp-cupo small { display: block; margin-top: 4px; color: var(--gris); font-size: 15px; line-height: 1.4; }
+.pp-plan__items { display: grid; gap: 8px; margin: 18px 0 22px; padding: 0; list-style: none; font-size: 16px; }
+.pp-plan__items li { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; }
+.pp-plan__items svg { margin-top: 4px; color: var(--indigo); }
+.pp-plan__items .pp-no, .pp-plan__items .pp-no svg { color: var(--gris); }
+.pp-plan__accion { display: grid; gap: 8px; margin-top: auto; }
+.pp-boton { display: inline-flex; min-height: 52px; width: 100%; align-items: center; justify-content: center; padding: 0 20px; border: 0; border-radius: 10px; background: var(--indigo); color: #fff; cursor: pointer; font: 700 16px/1.2 var(--font-nunito-sans), sans-serif; text-align: center; text-decoration: none; }
+.pp-boton:hover { background: var(--indigo-osc); }
+.pp-boton--sec { background: var(--elev); color: var(--indigo); box-shadow: inset 0 0 0 2px var(--indigo); }
+.pp-boton--sec:hover { background: var(--indigo-suave); }
+.pp-boton:disabled { background: var(--indigo-suave); color: var(--gris); box-shadow: none; cursor: default; }
+.pp-plan__nota { min-height: 22px; color: var(--gris); font-size: 14px; text-align: center; }
+
+.pp-recomienda { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 40px; align-items: center; margin-top: 24px; padding: 28px 32px; border-radius: 20px; background: var(--elev); box-shadow: 0 1px 2px rgba(30,27,46,.04), 0 4px 12px -4px rgba(30,27,46,.07); }
+.pp-recomienda label { display: block; font: 700 20px/1.3 var(--font-quicksand), sans-serif; }
+.pp-recomienda__fila { display: flex; align-items: center; gap: 16px; margin-top: 14px; }
+.pp-recomienda input[type="range"] { height: 48px; min-width: 0; flex: 1; accent-color: var(--indigo); }
+.pp-recomienda output { min-width: 60px; padding: 8px 10px; border-radius: 10px; background: var(--superficie); font: 700 22px var(--font-quicksand), sans-serif; text-align: center; font-variant-numeric: tabular-nums; }
+.pp-recomienda__res small { color: var(--gris); font-size: 15px; font-weight: 700; }
+.pp-recomienda__res b { display: block; margin-top: 2px; font: 700 30px/1.15 var(--font-quicksand), sans-serif; font-variant-numeric: tabular-nums; }
+.pp-recomienda__res p { margin-top: 6px; color: var(--gris); font-size: 15.5px; }
+
+.pp-todos { margin-top: 24px; padding: 22px 26px; border-radius: 20px; background: var(--indigo-suave); }
+.pp .pp-todos h3 { font-size: 19px; line-height: 1.3; letter-spacing: 0; }
+.pp-todos ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 24px; margin: 14px 0 0; padding: 0; list-style: none; font-size: 16px; }
+.pp-todos li { display: flex; align-items: flex-start; gap: 8px; }
+.pp-todos svg { flex: none; margin-top: 4px; color: var(--indigo); }
+.pp-letra { margin-top: 18px !important; color: var(--gris); font-size: 15px; }
+
+@media (max-width: 900px) {
+  .pp-planes, .pp-recomienda { grid-template-columns: 1fr; }
+  .pp-recomienda { gap: 20px; }
+  .pp-plan__para { min-height: 0; }
+  .pp-todos ul { grid-template-columns: 1fr 1fr; }
+  .pp-cabeza { justify-content: flex-start; }
+}
+@media (max-width: 620px) {
+  .pp-recomienda { padding: 22px; }
+  .pp-todos ul { grid-template-columns: 1fr; }
+  .pp-periodo { display: flex; }
+  .pp-periodo button { flex: 1; padding: 0 12px; font-size: 15px; }
+}

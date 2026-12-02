@@ -1417,3 +1417,6 @@
   .owner-pago .owner-wizard-duo{grid-template-columns:1fr}
   .owner-pago__confirmar{min-height:52px}
 }
+
+/* El aviso de facturación simulada va separado de lo que lo precede, tenga o no la lista de cobro (en Gratis sigue a la barra de uso). */
+.owner-card--plan>.owner-plan__simulado{margin-top:var(--esp-26)}

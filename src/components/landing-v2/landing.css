@@ -223,3 +223,9 @@
   .lp-pie { padding-top: 56px; }
   .lp-pie__legal { margin-top: 48px; }
 }
+
+/* Precios (ALQ-100, ALQ-245): el selector de planes vive en components/planes/plan-picker.css. */
+.lp-hero__texto > .lp-hero__nota { max-width: none; margin: var(--esp-18) 0 0; font-size: 17px; }
+.lp-precios .lp-encabezado { max-width: 720px; }
+.lp-precios__selector { margin-top: var(--esp-32); }
+.lp-preguntas details p a { color: var(--indigo); font-weight: 700; }

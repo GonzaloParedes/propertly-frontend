@@ -3,7 +3,8 @@ import userEvent from "@testing-library/user-event";
 import PlanSection from "@/components/dashboard/PlanSection";
 import { ApiError } from "@/lib/api";
 import { ERROR } from "@/lib/error-codes";
-import { SuscripcionApi, type Suscripcion } from "@/lib/suscripcion";
+import { hoyEnArgentina } from "@/lib/formato";
+import { SuscripcionApi, sumarDias, type Suscripcion } from "@/lib/suscripcion";
 import { COBROS, GRATIS, PROPIETARIO } from "@/tests/suscripcion-datos";
 
 vi.mock("@/lib/suscripcion", async (importOriginal) => ({
@@ -21,7 +22,7 @@ function abrir(suscripcion: Suscripcion, cobros = COBROS) {
 
 /** Una fecha `dias` días adelante, como la manda el backend. */
 function enDias(dias: number): string {
-  return new Date(Date.now() + dias * 86_400_000).toISOString().slice(0, 10);
+  return sumarDias(hoyEnArgentina(), dias);
 }
 
 beforeEach(() => vi.resetAllMocks());
@@ -43,14 +44,25 @@ describe("plan Gratis", () => {
     expect(screen.queryByRole("button", { name: "Probar 30 días gratis" })).not.toBeInTheDocument();
   });
 
-  it("avisa que el cobro es de prueba cuando la facturación es simulada", async () => {
+  it("en Gratis, sin nada que cobrar, no habla de facturación de prueba", async () => {
     abrir(GRATIS, []);
+    await screen.findByText("Plan Gratis");
+    expect(screen.queryByRole("note")).not.toBeInTheDocument();
+  });
+
+  it("en Gratis con una forma de pago cargada sí lo avisa", async () => {
+    abrir({ ...GRATIS, paymentMethodOnFile: true }, []);
+    expect(await screen.findByRole("note")).toHaveTextContent("Facturación de prueba");
+  });
+
+  it("en un plan pago avisa que el cobro es de prueba cuando la facturación es simulada", async () => {
+    abrir(PROPIETARIO, []);
     expect(await screen.findByRole("note")).toHaveTextContent("Facturación de prueba");
   });
 
   it("no lo dice si la facturación es real", async () => {
-    abrir({ ...GRATIS, simulatedBilling: false }, []);
-    await screen.findByText("Plan Gratis");
+    abrir({ ...PROPIETARIO, simulatedBilling: false }, []);
+    await screen.findByText("Plan Propietario");
     expect(screen.queryByRole("note")).not.toBeInTheDocument();
   });
 
