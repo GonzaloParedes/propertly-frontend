@@ -911,3 +911,79 @@ export interface FeedbackRequest {
   errorMessage?: string;
   sentryEventId?: string;
 }
+
+// ── Métricas internas para founders (ALQ-250) ───────────────────────────────
+// `GET /admin/metrics` (sin prefijo /api). Sólo lectura. Es un tablero interno: el front es
+// defensivo y toda hoja puede venir `null` o ausente (se muestra «—»).
+
+export type AdminMetricsRange = "7d" | "30d" | "90d" | "all";
+
+type Metrica = number | null;
+
+export interface AdminMoney {
+  amount?: Metrica;
+  currency?: string | null;
+}
+
+export interface AdminMetricsResponse {
+  range: AdminMetricsRange;
+  /** ISO UTC; `null` cuando `range` es `all`. */
+  from?: string | null;
+  to?: string | null;
+  generatedAt?: string | null;
+  users?: {
+    total?: Metrica;
+    newInPeriod?: Metrica;
+    emailVerified?: Metrica;
+    individuals?: Metrica;
+    realEstateAgencies?: Metrica;
+    activeInPeriod?: Metrica;
+    businessActiveInPeriod?: Metrica;
+  } | null;
+  activation?: {
+    usersWithProperty?: Metrica;
+    usersWithActiveContract?: Metrica;
+    properties?: { total?: Metrica; newInPeriod?: Metrica } | null;
+    contracts?: { total?: Metrica; active?: Metrica; newInPeriod?: Metrica } | null;
+    avgPropertiesPerActiveUser?: Metrica;
+    avgContractsPerActiveUser?: Metrica;
+    invoicesInPeriod?: Metrica;
+    paymentsInPeriod?: Metrica;
+  } | null;
+  adoption?: {
+    abl?: { propertiesWithPeriods?: Metrica; usersWithPeriods?: Metrica; periodsUpdatedInPeriod?: Metrica } | null;
+    aiImports?: { importsInPeriod?: Metrica; usersInPeriod?: Metrica; completedInPeriod?: Metrica } | null;
+    tenantPortal?: {
+      contractsWithNotificationsEnabled?: Metrica;
+      contractsWithAccessLinkSent?: Metrica;
+      accessLinksSentInPeriod?: Metrica;
+      notificationsSentInPeriod?: Metrica;
+    } | null;
+  } | null;
+  subscriptions?: {
+    byPlan?: Partial<Record<"BASIC" | "PRO" | "ULTRA", Metrica>> | null;
+    byStatus?: Partial<Record<"ACTIVE" | "TRIALING" | "PAST_DUE" | "PENDING_PAYMENT", Metrica>> | null;
+    estimatedMrr?: AdminMoney | null;
+    realChargesInPeriod?: (AdminMoney & { count?: Metrica; declinedCount?: Metrica }) | null;
+    trialConversion?: { started?: Metrica; converted?: Metrica; trialing?: Metrica; rate?: Metrica } | null;
+    cancelAtPeriodEnd?: Metrica;
+    pastDue?: Metrica;
+  } | null;
+  ai?: {
+    usageInPeriod?: {
+      calls?: Metrica;
+      costUsd?: Metrica;
+      avgCostPerCallUsd?: Metrica;
+      distinctUsers?: Metrica;
+      callsByStatus?: Partial<Record<"RESERVED" | "SETTLED", Metrica>> | null;
+    } | null;
+    budget?: {
+      /** `LocalDate` del primer día del mes. */
+      currentMonth?: string | null;
+      monthlyBudgetUsd?: Metrica;
+      spentUsd?: Metrica;
+      reservedUsd?: Metrica;
+      remainingUsd?: Metrica;
+    } | null;
+  } | null;
+}

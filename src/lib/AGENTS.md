@@ -25,3 +25,10 @@ exist so far: `contracts.attachDocument`/`getDocument`/`removeDocument` (backed 
 are optional and absent when no file/receipt is attached. Attaching a receipt to a PENDING or DUE
 payment also flips its `status` to `PAID` as part of that same backend call — the frontend never
 issues a separate status update for this.
+
+`AlquiaBackendClient.admin.getMetrics(range)` (`GET /admin/metrics?range=7d|30d|90d|all`, **sin
+prefijo `/api`**) alimenta el tablero interno `/admin` (ALQ-250). Es sólo lectura y no está enlazado
+desde ninguna navegación: se entra por URL directa. Responde 401 sin sesión, 403
+(`urn:alquia:error:access-denied`) si el usuario no está en la allowlist de founders y 400 si el
+`range` es inválido. Toda hoja de `AdminMetricsResponse` puede venir `null` o ausente: el formato y
+la derivación viven en `admin-metricas.ts` y muestran «—».
