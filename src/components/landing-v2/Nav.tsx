@@ -9,7 +9,13 @@ import { Menu, X } from "lucide-react";
 const CORTE_MENU = "(max-width: 900px)";
 const FOCUSABLE = "a[href], button:not([disabled])";
 
-export default function Nav() {
+/**
+ * `enPrecios`: la página `/precios` no tiene las otras secciones, así que sus anclas apuntan a la landing (`/#…`)
+ * y «Precios» queda en la misma página. En `/`, «Precios» va a `/#precios`, que no recarga.
+ */
+export default function Nav({ enPrecios = false }: Readonly<{ enPrecios?: boolean }>) {
+  const hacia = (ancla: string) => (enPrecios ? `/#${ancla}` : `#${ancla}`);
+  const precios = enPrecios ? "#precios" : "/#precios";
   const [abierto, setAbierto] = useState(false);
   const cerrar = () => setAbierto(false);
   const boton = useRef<HTMLButtonElement>(null);
@@ -60,8 +66,9 @@ export default function Nav() {
         <Image src="/logos/lockup.svg" alt="Alquia" width={360} height={160} priority />
       </Link>
       <nav className="lp-nav__secciones" aria-label="Secciones">
-        <a href="#como-funciona" className="lp-link lp-link--tinta">Cómo funciona</a>
-        <a href="#preguntas" className="lp-link lp-link--tinta">Preguntas frecuentes</a>
+        <a href={hacia("como-funciona")} className="lp-link lp-link--tinta">Cómo funciona</a>
+        <a href={precios} className="lp-link lp-link--tinta">Precios</a>
+        <a href={hacia("preguntas")} className="lp-link lp-link--tinta">Preguntas frecuentes</a>
       </nav>
       <nav className="lp-nav__links" aria-label="Cuenta">
         <Link href="/login" className="lp-link">Ingresar</Link>
@@ -87,8 +94,9 @@ export default function Nav() {
     >
       <nav aria-label="Menú" className="lp-wrap lp-menu__lista">
         {/* Tocar cualquier link cierra el menú: las anclas no recargan la página y se quedaría tapándola. */}
-        <a href="#como-funciona" className="lp-menu__link" onClick={cerrar}>Cómo funciona</a>
-        <a href="#preguntas" className="lp-menu__link" onClick={cerrar}>Preguntas frecuentes</a>
+        <a href={hacia("como-funciona")} className="lp-menu__link" onClick={cerrar}>Cómo funciona</a>
+        <a href={precios} className="lp-menu__link" onClick={cerrar}>Precios</a>
+        <a href={hacia("preguntas")} className="lp-menu__link" onClick={cerrar}>Preguntas frecuentes</a>
         <Link href="/login" className="lp-menu__link" onClick={cerrar}>Ingresar</Link>
         <Link href="/registro" className="owner-button lp-menu__cta" onClick={cerrar}>Crear cuenta gratis</Link>
       </nav>

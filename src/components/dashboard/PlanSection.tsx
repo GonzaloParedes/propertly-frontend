@@ -7,9 +7,8 @@ import { Cargando, Spinner } from "@/components/ui/Spinner";
 import { useToast } from "@/components/ui/Toast";
 import { useSuscripcion } from "@/hooks/useSuscripcion";
 import { copyDeError } from "@/lib/error-codes";
-import { formatearFecha, formatearMonto } from "@/lib/formato";
+import { formatearDiaMes, formatearFecha, formatearMonto } from "@/lib/formato";
 import {
-  DIAS_DE_PRUEBA,
   RUTA_DE_PAGO,
   SuscripcionApi,
   avisarCambioDeSuscripcion,
@@ -24,7 +23,7 @@ import {
   type Suscripcion,
 } from "@/lib/suscripcion";
 
-type Accion = "prueba" | "cancelar" | "reanudar";
+type Accion = "cancelar" | "reanudar" | "mantener";
 
 function Pastilla({ tono, icono, children }: Readonly<{ tono: "ok" | "warn" | "info" | "bad"; icono: IconName; children: React.ReactNode }>) {
   return <span className={`owner-status owner-status--${tono}`}><Icon name={icono} size={16} />{children}</span>;
@@ -43,11 +42,14 @@ function textoDelEstado(suscripcion: Suscripcion): string | null {
   const dias = diasDePruebaRestantes(suscripcion);
   if (dias !== null) {
     const base = `Período de prueba: ${textoDeDiasRestantes(dias)}.`;
-    return suscripcion.paymentMethodOnFile ? base : `${base} Sin una forma de pago cargada, el plan vuelve a Gratis cuando termine la prueba.`;
+    return suscripcion.paymentMethodOnFile ? base : `${base} Sin una forma de pago cargada, el plan vuelve a Basic cuando termine la prueba.`;
   }
   if (suscripcion.status === "PAST_DUE") {
     const hasta = finDeLaGracia(suscripcion);
-    return `No pudimos cobrar la renovación.${hasta ? ` Si no se regulariza antes del ${formatearFecha(hasta)}, vuelve al plan Gratis.` : ""}`;
+    return `No pudimos cobrar la renovación.${hasta ? ` Si no se regulariza antes del ${formatearFecha(hasta)}, vuelve al plan Basic.` : ""}`;
+  }
+  if (suscripcion.scheduledPlan && suscripcion.currentPeriodEnd && !suscripcion.cancelAtPeriodEnd) {
+    return `Pasa a ${nombreDelPlan(suscripcion.scheduledPlan)} el ${formatearDiaMes(suscripcion.currentPeriodEnd)}. Hasta entonces sigue con el plan ${nombreDelPlan(suscripcion.plan)}.`;
   }
   if (suscripcion.cancelAtPeriodEnd && suscripcion.currentPeriodEnd) {
     return `Su plan sigue activo hasta el ${formatearFecha(suscripcion.currentPeriodEnd)} y no se renueva.`;
@@ -56,7 +58,19 @@ function textoDelEstado(suscripcion: Suscripcion): string | null {
 }
 
 function UsoDeContratos({ suscripcion }: Readonly<{ suscripcion: Suscripcion }>) {
-  const { activeContracts, limit } = suscripcion;
+  const { activeContracts, limit, billableExtraContracts } = suscripcion;
+  if (limit === null) {
+    // Ultra no tiene tope: no hay barra contra un límite, sólo cuántos tiene y cuántos se cobran de más.
+    const incluidos = activeContracts - billableExtraContracts;
+    return <div className="owner-plan__uso">
+      <p className="owner-plan__uso-texto"><b>{activeContracts} contratos activos (sin tope)</b></p>
+      <p className="owner-card__copy">
+        {billableExtraContracts > 0
+          ? `${billableExtraContracts} ${billableExtraContracts === 1 ? "contrato de más" : "contratos de más"} sobre los ${incluidos} incluidos: se suman al cobro de cada período.`
+          : "Los contratos activos por encima de los incluidos se suman al cobro de cada período."}
+      </p>
+    </div>;
+  }
   const porcentaje = porcentajeDeUso(activeContracts, limit);
   return <div className="owner-plan__uso">
     <div className="owner-plan__barra" role="progressbar" aria-label="Contratos activos" aria-valuemin={0} aria-valuemax={limit} aria-valuenow={Math.min(activeContracts, limit)}>
@@ -68,15 +82,15 @@ function UsoDeContratos({ suscripcion }: Readonly<{ suscripcion: Suscripcion }>)
 }
 
 function Detalle({ suscripcion }: Readonly<{ suscripcion: Suscripcion }>) {
-  if (suscripcion.plan === "FREE") return null;
-  const { billingPeriod, extraContracts, nextCharge } = suscripcion;
+  if (suscripcion.plan === "BASIC") return null;
+  const { billingPeriod, billableExtraContracts, nextCharge } = suscripcion;
   let proximo = "Ninguno";
   if (nextCharge) proximo = `${formatearMonto(nextCharge.amount)} · ${formatearFecha(nextCharge.date)}`;
   else if (suscripcion.status === "TRIALING") proximo = "Ninguno: falta cargar la forma de pago";
   else if (suscripcion.cancelAtPeriodEnd) proximo = "Ninguno: el plan no se renueva";
   return <dl className="owner-definition">
     {billingPeriod && <div><dt>Facturación</dt><dd>{etiquetaDelPeriodo(billingPeriod)}</dd></div>}
-    {extraContracts > 0 && <div><dt>Contratos extra</dt><dd>{extraContracts}</dd></div>}
+    {billableExtraContracts > 0 && <div><dt>Contratos de más</dt><dd>{billableExtraContracts}</dd></div>}
     {suscripcion.status === "TRIALING" && nextCharge
       ? <div><dt>Primer cobro</dt><dd>{formatearMonto(nextCharge.amount)} el {formatearFecha(nextCharge.date)}</dd></div>
       : <div><dt>Próximo cobro</dt><dd>{proximo}</dd></div>}
@@ -115,9 +129,9 @@ function ConfirmarCancelacion({ suscripcion, ocupado, error, onConfirmar, onVolv
   const hasta = suscripcion.currentPeriodEnd ? formatearFecha(suscripcion.currentPeriodEnd) : null;
   const consecuencia = "Sus contratos se conservan, pero no podrá cargar otro si ya supera el máximo de ese plan.";
   let texto: string;
-  if (enPrueba) texto = `La prueba termina ahora y vuelve al plan Gratis. ${consecuencia}`;
-  else if (hasta) texto = `Su plan sigue activo hasta el ${hasta} y no se le vuelve a cobrar. Después pasa al plan Gratis. ${consecuencia}`;
-  else texto = `Su plan sigue activo hasta que termine el período pagado y no se le vuelve a cobrar. Después pasa al plan Gratis. ${consecuencia}`;
+  if (enPrueba) texto = `La prueba termina ahora y vuelve al plan Basic. ${consecuencia}`;
+  else if (hasta) texto = `Su plan sigue activo hasta el ${hasta} y no se le vuelve a cobrar. Después pasa al plan Basic. ${consecuencia}`;
+  else texto = `Su plan sigue activo hasta que termine el período pagado y no se le vuelve a cobrar. Después pasa al plan Basic. ${consecuencia}`;
   return <div ref={panel} tabIndex={-1} role="group" aria-labelledby="plan-cancelar-titulo" className="owner-plan__confirmar">
     <b id="plan-cancelar-titulo">{enPrueba ? "¿Cancelar la prueba?" : `¿Cancelar el plan ${nombreDelPlan(suscripcion.plan)}?`}</b>
     <p>{texto}</p>
@@ -133,7 +147,7 @@ function ConfirmarCancelacion({ suscripcion, ocupado, error, onConfirmar, onVolv
 
 /**
  * La sección «Plan» de Configuración (ALQ-237): qué plan tiene, cuánto usa, lo que se le va a cobrar y
- * lo que puede hacer (probar, cambiar, cancelar, reanudar). El ancla `#plan` es a donde apunta el cartel del panel.
+ * lo que puede hacer (ver planes, cancelar, reanudar). El ancla `#plan` es a donde apunta el cartel del panel.
  */
 export default function PlanSection() {
   const toast = useToast();
@@ -168,15 +182,14 @@ export default function PlanSection() {
     }
   }
 
-  const probar = () => void ejecutar("prueba", SuscripcionApi.iniciarPrueba,
-    (nueva) => `Empezó su prueba de ${DIAS_DE_PRUEBA} días. Puede tener hasta ${nueva.limit} contratos activos.`);
   const reanudar = () => void ejecutar("reanudar", SuscripcionApi.reanudar,
     (nueva) => nueva.nextCharge ? `Retomamos su plan. Se renueva el ${formatearFecha(nueva.nextCharge.date)}.` : "Retomamos su plan.");
+  const mantener = () => void ejecutar("mantener", SuscripcionApi.reanudar, (nueva) => `Sigue con su plan ${nombreDelPlan(nueva.plan)}.`);
   async function cancelar() {
     setErrorAlCancelar(null);
     const hecho = await ejecutar("cancelar", SuscripcionApi.cancelar, (nueva) =>
-      nueva.plan === "FREE" || !nueva.currentPeriodEnd
-        ? "Cancelamos la prueba. Volvió al plan Gratis."
+      nueva.plan === "BASIC" || !nueva.currentPeriodEnd
+        ? "Cancelamos la prueba. Volvió al plan Basic."
         : `Cancelamos la renovación. Su plan sigue activo hasta el ${formatearFecha(nueva.currentPeriodEnd)}.`);
     if (hecho) setConfirmando(false);
   }
@@ -191,7 +204,8 @@ export default function PlanSection() {
   } else {
     const s = carga.suscripcion;
     const estado = textoDelEstado(s);
-    const pagado = s.plan !== "FREE";
+    const pagado = s.plan !== "BASIC";
+    const sinFormaDePago = s.status === "TRIALING" && !s.paymentMethodOnFile;
     contenido = <>
       <div className="owner-plan__cabeza">
         <strong className="owner-plan__nombre">Plan {nombreDelPlan(s.plan)}</strong>
@@ -200,16 +214,16 @@ export default function PlanSection() {
       {estado && <p className="owner-card__copy">{estado}</p>}
       <UsoDeContratos suscripcion={s} />
       <Detalle suscripcion={s} />
-      {s.simulatedBilling && <p className="owner-plan__simulado" role="note"><Icon name="alert" size={18} /><span>Facturación de prueba: los cobros de este plan son simulados y no se mueve dinero.</span></p>}
+      {s.simulatedBilling && (pagado || s.status === "TRIALING" || s.paymentMethodOnFile) && <p className="owner-plan__simulado" role="note"><Icon name="alert" size={18} /><span>Facturación de prueba: los cobros de este plan son simulados y no se mueve dinero.</span></p>}
       {confirmando
         ? <ConfirmarCancelacion suscripcion={s} ocupado={ocupado === "cancelar"} error={errorAlCancelar} onConfirmar={() => void cancelar()} onVolver={() => { setConfirmando(false); setErrorAlCancelar(null); }} />
         : <div className="owner-plan__acciones">
-          {s.trialAvailable && s.plan === "FREE" && (
-            <button type="button" className="owner-button owner-button--small" onClick={probar} disabled={ocupado !== null} aria-busy={ocupado === "prueba" || undefined}>
-              {ocupado === "prueba" && <Spinner />}Probar {DIAS_DE_PRUEBA} días gratis
+          <Link href={sinFormaDePago ? `${RUTA_DE_PAGO}?plan=${s.plan}&periodo=${s.billingPeriod ?? "MONTHLY"}` : RUTA_DE_PAGO} className="owner-button owner-button--small">{sinFormaDePago ? "Cargar forma de pago" : "Ver planes"}</Link>
+          {pagado && !s.cancelAtPeriodEnd && s.scheduledPlan && (
+            <button type="button" className="owner-button owner-button--secondary owner-button--small" onClick={mantener} disabled={ocupado !== null} aria-busy={ocupado === "mantener" || undefined}>
+              {ocupado === "mantener" && <Spinner />}Mantener {nombreDelPlan(s.plan)}
             </button>
           )}
-          <Link href={RUTA_DE_PAGO} className={`owner-button owner-button--small${s.trialAvailable && s.plan === "FREE" ? " owner-button--secondary" : ""}`}>{s.status === "TRIALING" && !s.paymentMethodOnFile ? "Cargar forma de pago" : "Cambiar de plan"}</Link>
           {pagado && s.cancelAtPeriodEnd && (
             <button type="button" className="owner-button owner-button--small" onClick={reanudar} disabled={ocupado !== null} aria-busy={ocupado === "reanudar" || undefined}>
               {ocupado === "reanudar" && <Spinner />}Reanudar

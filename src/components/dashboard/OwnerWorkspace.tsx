@@ -2952,7 +2952,7 @@ export default function OwnerWorkspace({ initialView, activeView, onNavigate, to
     setLimite({
       origen: "alFinal",
       datos: {
-        plan: dicho.plan ?? suscripcion?.plan ?? "FREE",
+        plan: dicho.plan ?? suscripcion?.plan ?? "BASIC",
         limite: dicho.limit ?? suscripcion?.limit ?? 0,
         activos: dicho.current ?? suscripcion?.activeContracts ?? 0,
         trialAvailable: suscripcion?.trialAvailable ?? false,
@@ -3394,7 +3394,7 @@ export default function OwnerWorkspace({ initialView, activeView, onNavigate, to
       onPruebaIniciada={(suscripcion) => {
         const { origen, propertyId } = limite;
         setLimite(null);
-        const prueba = `Empezó su prueba de ${DIAS_DE_PRUEBA} días. Puede tener hasta ${suscripcion.limit} contratos activos.`;
+        const prueba = `Empezó su prueba de ${DIAS_DE_PRUEBA} días del plan Pro.${suscripcion.limit === null ? "" : ` Puede tener hasta ${suscripcion.limit} contratos activos.`}`;
         if (origen === "alFinal") return toast.exito(`${prueba} Ya puede terminar de cargar el contrato.`);
         toast.exito(prueba);
         void ofrecerBorradoresOAbrir(propertyId);

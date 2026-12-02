@@ -30,6 +30,7 @@ describe("menú del celular", () => {
     const panel = within(menu());
     expect(panel.getAllByRole("link").map((l) => l.textContent)).toEqual([
       "Cómo funciona",
+      "Precios",
       "Preguntas frecuentes",
       "Ingresar",
       "Crear cuenta gratis",

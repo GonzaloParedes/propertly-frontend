@@ -57,7 +57,7 @@ describe("Landing nueva", () => {
 describe("Página de inicio", () => {
   it("muestra la landing en «/»", async () => {
     const { default: Home } = await import("@/app/page");
-    render(<Home />);
+    render(await Home());
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Sus alquileres, en orden y a la vista.");
     expect(screen.getAllByRole("link", { name: "Crear cuenta gratis" })[0]).toHaveAttribute("href", "/registro");
     expect(screen.getAllByRole("figure").length).toBe(9);

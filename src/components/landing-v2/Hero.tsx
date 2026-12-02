@@ -13,6 +13,7 @@ export default function Hero() {
             <Link href="/registro" className="owner-button lp-cta">Crear cuenta gratis</Link>
             <a href="#como-funciona" className="lp-link lp-link--claro">Ver cómo funciona</a>
           </div>
+          <p className="lp-hero__nota">Gratis hasta 2 alquileres. Sin tarjeta.</p>
         </div>
         <PiezaInicio />
       </div>

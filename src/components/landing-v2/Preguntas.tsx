@@ -1,38 +1,58 @@
 import { Icon } from "@/components/ui/Icon";
+import { pesos, planDeLista, PLANES_DE_RESPALDO, type Plan } from "@/lib/suscripcion";
 
 /*
- * Cada respuesta dice sólo lo que la app hace hoy. Sin precio definido, la
- * primera no promete nada a futuro.
+ * Cada respuesta dice sólo lo que la app hace hoy. Los precios salen de los mismos planes que la sección
+ * «Precios» (de `GET /plans`, o su respaldo), así que la respuesta no se desactualiza sola.
  */
-const PREGUNTAS = [
-  {
-    pregunta: "¿Cuánto cuesta?",
-    respuesta: "Crear la cuenta es gratis y no le pedimos tarjeta.",
-  },
-  {
-    pregunta: "¿Mi inquilino tiene que crear una cuenta?",
-    respuesta: "No. Recibe un enlace por correo y desde ahí ve sus cuotas y sube los comprobantes.",
-  },
-  {
-    pregunta: "¿Quién recibe los recordatorios?",
-    respuesta: "Su inquilino, por correo. Usted elige con cuántos días de anticipación se envían, si se repiten después del vencimiento, o si no se envían.",
-  },
-  {
-    pregunta: "¿Sirve para contratos que se ajustan por índice?",
-    respuesta: "Sí. Puede cargar ajustes por ICL o IPC, por porcentaje o por monto fijo, con la frecuencia que fije el contrato.",
-  },
-  {
-    pregunta: "¿Puedo guardar el contrato firmado?",
-    respuesta: "Sí. Adjunte el PDF o una foto del contrato firmado y descárguelo cuando lo necesite.",
-  },
-] as const;
+function preguntas(planes: readonly Plan[]): readonly { pregunta: string; respuesta: React.ReactNode }[] {
+  const basic = planDeLista(planes, "BASIC");
+  const pro = planDeLista(planes, "PRO");
+  const ultra = planDeLista(planes, "ULTRA");
+  return [
+    {
+      pregunta: "¿Cuánto cuesta?",
+      respuesta: <>
+        El plan Basic es gratis hasta {basic.includedContracts} contratos activos. Desde el tercero, Pro cuesta {pesos(pro.monthly.baseAmount)} por mes e incluye hasta {pro.includedContracts}, y Ultra cuesta {pesos(ultra.monthly.baseAmount)} por mes con {ultra.includedContracts} incluidos. Puede cargar todas las propiedades que quiera. <a href="#precios">Ver los planes</a>.
+      </>,
+    },
+    {
+      pregunta: "¿Qué pasa cuando cargo el tercer contrato?",
+      respuesta: "Puede probar Pro o Ultra 30 días gratis. El primer cobro es cuando termina la prueba, y sus contratos siguen funcionando igual.",
+    },
+    {
+      pregunta: "¿Qué cuenta como contrato activo?",
+      respuesta: "Cada contrato vigente o que empieza más adelante. Los contratos terminados o vencidos no cuentan y quedan guardados para consultar.",
+    },
+    {
+      pregunta: "¿Puedo cancelar cuando quiera?",
+      respuesta: "Sí. Mantiene el plan hasta el fin del período pagado y después vuelve al plan Basic, sin perder sus datos.",
+    },
+    {
+      pregunta: "¿Mi inquilino tiene que crear una cuenta?",
+      respuesta: "No. Recibe un enlace por correo y desde ahí ve sus cuotas y sube los comprobantes.",
+    },
+    {
+      pregunta: "¿Quién recibe los recordatorios?",
+      respuesta: "Su inquilino, por correo. Usted elige con cuántos días de anticipación se envían, si se repiten después del vencimiento, o si no se envían.",
+    },
+    {
+      pregunta: "¿Sirve para contratos que se ajustan por índice?",
+      respuesta: "Sí. Puede cargar ajustes por ICL o IPC, por porcentaje o por monto fijo, con la frecuencia que fije el contrato.",
+    },
+    {
+      pregunta: "¿Puedo guardar el contrato firmado?",
+      respuesta: "Sí. Adjunte el PDF o una foto del contrato firmado y descárguelo cuando lo necesite.",
+    },
+  ];
+}
 
-export default function Preguntas() {
+export default function Preguntas({ planes = PLANES_DE_RESPALDO }: Readonly<{ planes?: readonly Plan[] }>) {
   return <section className="lp-seccion lp-preguntas" id="preguntas" aria-labelledby="lp-preguntas-titulo">
     <div className="lp-wrap lp-preguntas__grilla">
       <h2 id="lp-preguntas-titulo">Preguntas frecuentes</h2>
       <div className="lp-preguntas__lista">
-        {PREGUNTAS.map((item) => <details key={item.pregunta}>
+        {preguntas(planes).map((item) => <details key={item.pregunta}>
           <summary>{item.pregunta}<Icon name="plus" size={20} /></summary>
           <p>{item.respuesta}</p>
         </details>)}

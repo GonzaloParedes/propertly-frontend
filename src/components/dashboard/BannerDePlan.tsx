@@ -11,14 +11,14 @@ function mensajeDelAviso(aviso: AvisoDePlan): { titulo: string; detalle: string 
     return {
       titulo: "No pudimos cobrar su plan",
       detalle: aviso.hasta
-        ? `Regularice el pago antes del ${formatearFecha(aviso.hasta)} para no volver al plan Gratis.`
-        : "Regularice el pago para no volver al plan Gratis.",
+        ? `Regularice el pago antes del ${formatearFecha(aviso.hasta)} para no volver al plan Basic.`
+        : "Regularice el pago para no volver al plan Basic.",
     };
   }
   return {
     titulo: aviso.dias <= 0 ? "Su prueba termina hoy" : `A su prueba gratis le ${textoDeDiasRestantes(aviso.dias)}`,
     detalle: aviso.sinFormaDePago
-      ? "Cargue una forma de pago para seguir con el plan Propietario; si no, vuelve al plan Gratis cuando termine."
+      ? "Cargue una forma de pago para seguir con su plan; si no, vuelve al plan Basic cuando termine la prueba."
       : "Se le cobra al terminar la prueba y sigue con sus contratos activos sin interrupciones.",
   };
 }

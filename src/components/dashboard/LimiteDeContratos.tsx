@@ -27,15 +27,15 @@ export interface DatosDelLimite {
 }
 
 export function datosDelLimiteDe(suscripcion: Suscripcion): DatosDelLimite {
-  return { plan: suscripcion.plan, limite: suscripcion.limit, activos: suscripcion.activeContracts, trialAvailable: suscripcion.trialAvailable };
+  return { plan: suscripcion.plan, limite: suscripcion.limit ?? 0, activos: suscripcion.activeContracts, trialAvailable: suscripcion.trialAvailable };
 }
 
 const ENFOCABLES = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 function descripcion({ plan, limite, trialAvailable }: DatosDelLimite): string {
   const incluye = `El plan ${nombreDelPlan(plan)} incluye ${limite} ${limite === 1 ? "contrato activo" : "contratos activos"}.`;
-  if (trialAvailable) return `${incluye} Para cargar otro contrato, pruebe el plan Propietario ${DIAS_DE_PRUEBA} días sin cargo.`;
-  if (plan === "OWNER") return `${incluye} Para cargar otro contrato, súmele contratos extra a su plan.`;
+  if (trialAvailable) return `${incluye} Para cargar otro contrato, pruebe Pro o Ultra ${DIAS_DE_PRUEBA} días sin cargo.`;
+  if (plan === "PRO") return `${incluye} Para cargar otro contrato, pase a Ultra: incluye 20 y no tiene tope.`;
   return `${incluye} Para cargar otro contrato, elija un plan con más lugar.`;
 }
 
@@ -92,7 +92,7 @@ export default function LimiteDeContratos({ datos, onPruebaIniciada, onClose }: 
     setIniciando(true);
     setError(null);
     try {
-      const nueva = await SuscripcionApi.iniciarPrueba();
+      const nueva = await SuscripcionApi.iniciarPrueba("PRO");
       avisarCambioDeSuscripcion(nueva);
       onPruebaIniciada(nueva);
     } catch (err) {
@@ -118,7 +118,7 @@ export default function LimiteDeContratos({ datos, onPruebaIniciada, onClose }: 
       <div className="owner-limite__acciones">
         {pruebaDisponible && (
           <button type="button" data-principal="" className="owner-button" onClick={() => void probar()} disabled={iniciando} aria-busy={iniciando || undefined}>
-            {iniciando && <Spinner />}Probar {DIAS_DE_PRUEBA} días gratis
+            {iniciando && <Spinner />}Probar Pro {DIAS_DE_PRUEBA} días gratis
           </button>
         )}
         {verPlanes}
