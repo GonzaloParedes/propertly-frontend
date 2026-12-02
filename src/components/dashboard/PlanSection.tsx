@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import { Cargando, Spinner } from "@/components/ui/Spinner";
@@ -12,6 +13,7 @@ import {
   RUTA_DE_PAGO,
   SuscripcionApi,
   avisarCambioDeSuscripcion,
+  requiereNuevoCheckout,
   diasDePruebaRestantes,
   etiquetaDelPeriodo,
   fechaDeInstante,
@@ -30,6 +32,7 @@ function Pastilla({ tono, icono, children }: Readonly<{ tono: "ok" | "warn" | "i
 }
 
 function EstadoDelPlan({ suscripcion }: Readonly<{ suscripcion: Suscripcion }>) {
+  if (suscripcion.status === "PENDING_PAYMENT") return <Pastilla tono="info" icono="clock">Esperando el pago</Pastilla>;
   if (suscripcion.status === "PAST_DUE") return <Pastilla tono="warn" icono="alert">Pago pendiente</Pastilla>;
   if (suscripcion.cancelAtPeriodEnd && suscripcion.currentPeriodEnd) {
     return <Pastilla tono="warn" icono="clock">Termina el {formatearFecha(suscripcion.currentPeriodEnd)}</Pastilla>;
@@ -39,6 +42,7 @@ function EstadoDelPlan({ suscripcion }: Readonly<{ suscripcion: Suscripcion }>) 
 }
 
 function textoDelEstado(suscripcion: Suscripcion): string | null {
+  if (suscripcion.status === "PENDING_PAYMENT") return "Esperando la confirmación de Mercado Pago. Su plan nuevo se activa apenas se acredite el pago; mientras tanto sigue con el plan de hoy.";
   const dias = diasDePruebaRestantes(suscripcion);
   if (dias !== null) {
     const base = `Período de prueba: ${textoDeDiasRestantes(dias)}.`;
@@ -151,6 +155,7 @@ function ConfirmarCancelacion({ suscripcion, ocupado, error, onConfirmar, onVolv
  */
 export default function PlanSection() {
   const toast = useToast();
+  const router = useRouter();
   const { carga, recargar } = useSuscripcion();
   const [cobros, setCobros] = useState<Cobro[] | "error" | null>(null);
   const [ocupado, setOcupado] = useState<Accion | null>(null);
@@ -174,7 +179,10 @@ export default function PlanSection() {
       return true;
     } catch (err) {
       const copia = copyDeError(err, { fallback: "No pudimos completar la acción. Inténtelo de nuevo." });
-      if (accion === "cancelar") setErrorAlCancelar(copia);
+      if (requiereNuevoCheckout(err)) {
+        toast.aviso(copia);
+        router.push(RUTA_DE_PAGO);
+      } else if (accion === "cancelar") setErrorAlCancelar(copia);
       else toast.error(copia);
       return false;
     } finally {
@@ -204,7 +212,8 @@ export default function PlanSection() {
   } else {
     const s = carga.suscripcion;
     const estado = textoDelEstado(s);
-    const pagado = s.plan !== "BASIC";
+    const pendiente = s.status === "PENDING_PAYMENT";
+    const pagado = s.plan !== "BASIC" && !pendiente;
     const sinFormaDePago = s.status === "TRIALING" && !s.paymentMethodOnFile;
     contenido = <>
       <div className="owner-plan__cabeza">
@@ -218,7 +227,7 @@ export default function PlanSection() {
       {confirmando
         ? <ConfirmarCancelacion suscripcion={s} ocupado={ocupado === "cancelar"} error={errorAlCancelar} onConfirmar={() => void cancelar()} onVolver={() => { setConfirmando(false); setErrorAlCancelar(null); }} />
         : <div className="owner-plan__acciones">
-          <Link href={sinFormaDePago ? `${RUTA_DE_PAGO}?plan=${s.plan}&periodo=${s.billingPeriod ?? "MONTHLY"}` : RUTA_DE_PAGO} className="owner-button owner-button--small">{sinFormaDePago ? "Cargar forma de pago" : "Ver planes"}</Link>
+          <Link href={sinFormaDePago ? `${RUTA_DE_PAGO}?plan=${s.plan}&periodo=${s.billingPeriod ?? "MONTHLY"}` : RUTA_DE_PAGO} className="owner-button owner-button--small">{(() => { if (pendiente) return "Volver a intentar"; return sinFormaDePago ? "Cargar forma de pago" : "Ver planes"; })()}</Link>
           {pagado && !s.cancelAtPeriodEnd && s.scheduledPlan && (
             <button type="button" className="owner-button owner-button--secondary owner-button--small" onClick={mantener} disabled={ocupado !== null} aria-busy={ocupado === "mantener" || undefined}>
               {ocupado === "mantener" && <Spinner />}Mantener {nombreDelPlan(s.plan)}

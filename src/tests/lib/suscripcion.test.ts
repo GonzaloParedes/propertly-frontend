@@ -122,6 +122,10 @@ describe("avisoDePlan", () => {
     expect(avisoDePlan(SUB_BASIC, HOY)).toBeNull();
   });
 
+  it("avisa mientras se espera la confirmación de Mercado Pago", () => {
+    expect(avisoDePlan({ ...SUB_PRO, status: "PENDING_PAYMENT" }, HOY)).toEqual({ tipo: "pendiente" });
+  });
+
   it("avisa siempre con el pago en mora", () => {
     expect(avisoDePlan({ ...SUB_PRO, status: "PAST_DUE", pastDueSince: "2026-11-28" }, HOY)).toEqual({ tipo: "mora", hasta: "2026-12-05" });
   });

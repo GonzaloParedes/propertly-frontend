@@ -329,6 +329,27 @@ días restantes o total del checkout): un ajuste del contrato con el backend es 
 - **Preguntas:** «¿Cuánto cuesta?» toma el precio de los mismos planes y enlaza a la sección; se suman el
   tercer contrato, qué cuenta como contrato activo y cancelar.
 
+### 14 · Mercado Pago: pagar afuera y volver (ALQ-235)
+
+- **El paso 2 depende de `simulatedBilling`.** Con la pasarela de mentira sigue todo como en la decisión 12
+  (aviso de pago de prueba, tarjeta ilustrativa, «Simular pago rechazado»). Con Mercado Pago real no hay campos
+  de tarjeta ni interruptor: la tarjeta de forma de pago pasa a decir que el pago se termina en Mercado Pago, el
+  resumen es el mismo (plan, período, monto, o «Hoy no se cobra nada» y el primer cobro) y el botón es
+  «Continuar a Mercado Pago». No se manda token. Si la respuesta trae `redirectUrl`, se sale a esa página
+  (`irAUrl`, aislado en `lib/navegacion.ts` para poder reemplazarlo en los tests); el botón queda ocupado hasta
+  que cambia la página. Sin `redirectUrl` sigue el flujo de siempre.
+- **`/dashboard/plan/retorno`** es a donde vuelve el propietario. **Nunca lee la URL**: cualquiera puede escribir
+  `?status=approved`. Lee `GET /users/me/subscription`: activa en un plan pago (o en prueba) → «Listo, su plan
+  Pro está activo» y enlace a Configuración › Plan; `PENDING_PAYMENT` → vuelve a leer cada 2 s hasta 6 veces
+  y después «Mercado Pago todavía no confirmó el pago. Le avisamos por correo cuando se acredite.»; cualquier
+  otra cosa → «No se autorizó el pago» con «Volver a los planes». Si la lectura falla, «Reintentar».
+- **`PENDING_PAYMENT` en el panel:** la sección Plan lo dice con una píldora «Esperando el pago» y el texto
+  «Esperando la confirmación de Mercado Pago»; no hay «Cancelar plan» (no hay nada que cancelar todavía) y el
+  único enlace es «Volver a intentar», al selector. El plan y el límite que se muestran son los de hoy. El cartel
+  del panel dice lo mismo. El aviso de facturación de prueba sale sólo con `simulatedBilling`.
+- **`checkout-required`** al reanudar una suscripción real cancelada: un aviso («hace falta volver a elegirlo y
+  pagarlo») y se lleva al selector de planes, en vez de un error sin salida.
+
 ---
 
 ## Comportamiento responsive
