@@ -38,6 +38,12 @@ describe("cartel del plan", () => {
     expect(screen.getByRole("link", { name: "Ver mi plan" })).toBeInTheDocument();
   });
 
+  it("con el pago esperando a Mercado Pago lo dice", async () => {
+    conSuscripcion({ ...SUB_PRO, status: "PENDING_PAYMENT", simulatedBilling: false });
+    expect(await screen.findByText("Esperando la confirmación de Mercado Pago")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ver mi plan" })).toHaveAttribute("href", "/dashboard/configuracion#plan");
+  });
+
   it("con el pago en mora avisa hasta cuándo se puede regularizar", async () => {
     conSuscripcion({ ...SUB_PRO, status: "PAST_DUE", pastDueSince: "2026-11-28" });
     expect(await screen.findByText("No pudimos cobrar su plan")).toBeInTheDocument();

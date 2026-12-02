@@ -8,6 +8,7 @@ import { Icon } from "@/components/ui/Icon";
 import { Cargando, Spinner } from "@/components/ui/Spinner";
 import { useToast } from "@/components/ui/Toast";
 import { copyDeError } from "@/lib/error-codes";
+import { irAUrl } from "@/lib/navegacion";
 import { formatearDiaMes, formatearFecha, formatearMonto } from "@/lib/formato";
 import {
   DIAS_DE_PRUEBA,
@@ -230,9 +231,11 @@ export default function PagarPlan({ planInicial, periodoInicial }: Readonly<{ pl
         plan: plan.code as PlanDePago,
         billingPeriod: periodo,
         // Lo único del medio de pago que viaja: un token. Lo escrito en los campos de la tarjeta no se lee.
-        paymentMethodToken: rechazar ? "mock_decline" : "mock_ok",
+        ...(simulado ? { paymentMethodToken: rechazar ? "mock_decline" as const : "mock_ok" as const } : {}),
       });
       avisarCambioDeSuscripcion(nueva);
+      // Con Mercado Pago el pago se hace allá: se sale de la app y se queda esperando (el botón sigue ocupado hasta que cambia la página).
+      if (nueva.redirectUrl) return irAUrl(nueva.redirectUrl);
       const contratos = nueva.limit === null ? "sin tope de contratos activos" : `con hasta ${nueva.limit} contratos activos`;
       if (nueva.status === "TRIALING") {
         const cobro = nueva.nextCharge ?? (primerCobro ? { amount: total, date: primerCobro } : null);
@@ -249,7 +252,7 @@ export default function PagarPlan({ planInicial, periodoInicial }: Readonly<{ pl
     }
   }
 
-  const etiquetaDeConfirmar = sinCobroHoy ? (suscripcion?.status === "TRIALING" ? "Confirmar" : "Empezar la prueba") : "Confirmar y activar";
+  const etiquetaDeConfirmar = !simulado ? "Continuar a Mercado Pago" : sinCobroHoy ? (suscripcion?.status === "TRIALING" ? "Confirmar" : "Empezar la prueba") : "Confirmar y activar";
   return <div className="owner-workspace"><div className="owner-content">
     <button type="button" className="owner-pago__volver owner-pago__volver--boton" onClick={() => { setPaso(null); setError(null); }} disabled={pagando}><Icon name="arrow" size={16} />Volver a los planes</button>
     <header className="owner-page-head">
@@ -258,7 +261,8 @@ export default function PagarPlan({ planInicial, periodoInicial }: Readonly<{ pl
     {simulado && <p className="owner-plan__simulado owner-pago__simulado" role="note"><Icon name="alert" size={18} /><span>Pago de prueba: no se cobra nada.</span></p>}
     <div className="owner-pago">
       <div className="owner-pago__formulario">
-        <section className="owner-card" aria-labelledby="pago-tarjeta">
+        {simulado
+          ? <section className="owner-card" aria-labelledby="pago-tarjeta">
           <h2 id="pago-tarjeta">Forma de pago</h2>
           {simulado && <p className="owner-card__copy">Estos datos son sólo ilustrativos: no se envían ni se guardan.</p>}
           <div className="owner-wizard-stack">
@@ -270,6 +274,10 @@ export default function PagarPlan({ planInicial, periodoInicial }: Readonly<{ pl
           </div>
           {simulado && <button type="button" role="switch" aria-checked={rechazar} className="owner-switch owner-pago__rechazo" onClick={() => setRechazar(!rechazar)} disabled={pagando}><span>Simular pago rechazado</span><i aria-hidden="true" /></button>}
         </section>
+          : <section className="owner-card" aria-labelledby="pago-mp">
+            <h2 id="pago-mp">Pago con Mercado Pago</h2>
+            <p className="owner-card__copy">Va a terminar el pago en Mercado Pago. Al volver, activamos su plan apenas se acredite.</p>
+          </section>}
       </div>
       <aside className="owner-pago__lateral">
         <Resumen plan={plan} periodo={periodo} activos={activos} total={total} primerCobro={primerCobro} />
