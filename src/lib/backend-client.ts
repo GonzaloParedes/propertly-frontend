@@ -59,6 +59,8 @@ import type {
   AblJurisdiction,
   AblStatus,
   AblPayer,
+  AdminMetricsRange,
+  AdminMetricsResponse,
 } from "@/lib/backend-types";
 
 /**
@@ -112,6 +114,12 @@ export const AlquiaBackendClient = {
       form.append("screenshot", screenshot, screenshot.name);
       return apiPostForm<void>("/feedback", form);
     },
+  },
+
+  admin: {
+    /** Tablero interno de founders (ALQ-250). 403 si el usuario no está en la allowlist. */
+    getMetrics: (range: AdminMetricsRange = "30d"): Promise<AdminMetricsResponse> =>
+      apiGet<AdminMetricsResponse>(`/admin/metrics?range=${encodeURIComponent(range)}`),
   },
 
   users: {
@@ -487,4 +495,6 @@ export type {
   RentIncrementResponse,
   TenantAccessResponse,
   PaymentRejectionRequest,
+  AdminMetricsRange,
+  AdminMetricsResponse,
 } from "@/lib/backend-types";
