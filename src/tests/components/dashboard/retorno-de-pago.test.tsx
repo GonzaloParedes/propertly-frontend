@@ -12,6 +12,12 @@ vi.mock("@/lib/suscripcion", async (importOriginal) => ({
 const obtener = vi.mocked(SuscripcionApi.obtener);
 const PENDIENTE = { ...SUB_BASIC, status: "PENDING_PAYMENT" as const, simulatedBilling: false };
 
+vi.mock("@/lib/analytics", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/analytics")>()),
+  track: vi.fn(),
+}));
+import { track } from "@/lib/analytics";
+
 beforeEach(() => {
   vi.resetAllMocks();
   vi.useFakeTimers();
@@ -99,5 +105,23 @@ describe("retorno de Mercado Pago", () => {
     await esperar(0);
     expect(screen.queryByText(/está activo/)).not.toBeInTheDocument();
     window.history.pushState({}, "", "/");
+  });
+});
+
+describe("analítica (ALQ-249)", () => {
+  it("registra subscription_activated con plan y período cuando se confirma el pago", async () => {
+    obtener.mockResolvedValue({ ...SUB_PRO, billingPeriod: "YEARLY", simulatedBilling: false });
+    render(<RetornoDePago />);
+    await esperar(0);
+    expect(track).toHaveBeenCalledTimes(1);
+    expect(track).toHaveBeenCalledWith("subscription_activated", { plan: "PRO", billing_period: "YEARLY" });
+  });
+
+  it("no registra nada mientras el pago está pendiente ni si no se autorizó", async () => {
+    obtener.mockResolvedValue(PENDIENTE);
+    render(<RetornoDePago />);
+    await esperar(0);
+    await esperar(ESPERA_ENTRE_LECTURAS_MS * LECTURAS_MAXIMAS);
+    expect(track).not.toHaveBeenCalled();
   });
 });

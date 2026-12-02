@@ -12,6 +12,12 @@ vi.mock("@/lib/suscripcion", async (importOriginal) => ({
 }));
 
 const iniciarPrueba = vi.mocked(SuscripcionApi.iniciarPrueba);
+
+vi.mock("@/lib/analytics", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/analytics")>()),
+  track: vi.fn(),
+}));
+import { track } from "@/lib/analytics";
 const BASIC_AL_LIMITE: DatosDelLimite = { plan: "BASIC", limite: 2, activos: 2, trialAvailable: true };
 
 function abrir(datos: DatosDelLimite = BASIC_AL_LIMITE) {
@@ -116,5 +122,22 @@ describe("foco", () => {
     unmount();
     expect(disparador).toHaveFocus();
     disparador.remove();
+  });
+});
+
+describe("analítica (ALQ-249)", () => {
+  it("al empezar la prueba registra subscription_started con plan y trial, nada más", async () => {
+    iniciarPrueba.mockResolvedValue({ ...SUB_PRO, status: "TRIALING" as const });
+    abrir();
+    await userEvent.click(screen.getByRole("button", { name: "Probar Pro 30 días gratis" }));
+    await waitFor(() => expect(track).toHaveBeenCalledWith("subscription_started", { plan: "PRO", trial: true }));
+  });
+
+  it("si la prueba falla no registra nada", async () => {
+    iniciarPrueba.mockRejectedValue(new ApiError(500, "boom"));
+    abrir();
+    await userEvent.click(screen.getByRole("button", { name: "Probar Pro 30 días gratis" }));
+    await screen.findByRole("alert");
+    expect(track).not.toHaveBeenCalled();
   });
 });

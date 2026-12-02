@@ -4,6 +4,7 @@ import "./globals.css";
 import { AuthProvider } from "@/context/auth-context";
 import { ToastProvider } from "@/components/ui/Toast";
 import { MetaPixel } from "@/components/MetaPixel";
+import { PostHogProvider } from "@/components/PostHogProvider";
 import { siteUrl } from "@/lib/site-url";
 
 const quicksand = Quicksand({
@@ -44,6 +45,7 @@ export default function RootLayout({
     >
       <body className="min-h-full flex flex-col">
         <MetaPixel />
+        <PostHogProvider />
         <ToastProvider>
           <AuthProvider>{children}</AuthProvider>
         </ToastProvider>

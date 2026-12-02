@@ -34,6 +34,7 @@ import { usePdfDelBorrador } from "@/hooks/usePdfDelBorrador";
 import { crearContratoDesdeBorrador, type ResultadoDelAlta } from "@/lib/crear-contrato";
 import { crearPropiedadDesdeBorrador } from "@/lib/crear-propiedad";
 import { teniaPropiedadesAntes, trackFirstProperty } from "@/lib/meta-pixel";
+import { track } from "@/lib/analytics";
 import { armarContenidoDeBorradorDePropiedad, deserializarBorradorDePropiedad, type EstadoDelBorradorDePropiedad } from "@/lib/borradores-de-propiedad";
 import { CartelAvisosInquilino } from "@/components/dashboard/AvisosInquilino";
 import { armarOtrasCondiciones, otrasCondicionesValidas, punitoriosCargados, resumenDeOtrasCondiciones, SIN_OTRAS_CONDICIONES, type OtrasCondiciones as Condiciones } from "@/lib/otras-condiciones";
@@ -1409,6 +1410,7 @@ function Asistente({ kind: tipo, onClose, onComplete, onOpenContract, demo = fal
       const teniaPropiedades = await teniaPropiedadesAntes(() => AlquiaBackendClient.properties.list());
       await crearPropiedadDesdeBorrador(armarPropiedad(direccion, categoria), auto.id);
       trackFirstProperty(teniaPropiedades);
+      track("property_created");
       auto.detener();
       terminarPropiedad(direccion, categoria);
     } catch (err) {
@@ -1498,6 +1500,9 @@ function Asistente({ kind: tipo, onClose, onComplete, onOpenContract, demo = fal
     try {
       // Un solo pedido con todo: o se crea todo, o nada. Los borradores recién se guardan acá.
       const resultado = await crearContratoDesdeBorrador(pedido, auto.id, { enElBorrador: pdf.documento !== null, archivoLocal: pdf.archivoLocal }, avisarAlInquilino && tieneCorreoInquilino);
+      track("contract_created");
+      // Con propiedad nueva el alta del contrato la crea en el mismo pedido.
+      if (propiedadNueva) track("property_created");
       auto.detener();
       onComplete(resultado);
     } catch (err) {

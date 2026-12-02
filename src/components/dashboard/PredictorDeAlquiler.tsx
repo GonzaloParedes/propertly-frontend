@@ -17,6 +17,7 @@ const DEMO_PROPIEDADES: PropertyResponse[] = [
 ];
 import type { Direccion } from "@/lib/borradores";
 import { formatearDireccion } from "@/lib/formato";
+import { track } from "@/lib/analytics";
 
 type Modo = "propiedad" | "rapida";
 
@@ -66,6 +67,8 @@ export default function PredictorDeAlquiler({ demo = false }: Readonly<{ demo?: 
   const cambiarCarga = (cambios: Partial<CargaRapida>) => setCarga((actual) => ({ ...actual, ...cambios }));
   const faltante = faltanteDeLaCarga(carga);
 
+  const alEstimar = () => track("tool_used", { tool: "predictor" });
+
   function estimarCarga(moneda: Currency) {
     const { direccion } = carga;
     return AlquiaBackendClient.tools.rentEstimate({
@@ -103,7 +106,7 @@ export default function PredictorDeAlquiler({ demo = false }: Readonly<{ demo?: 
           ))}
         </div>
       </div>
-      {elegida !== null && <RentEstimateCard key={elegida} propertyId={elegida} />}
+      {elegida !== null && <RentEstimateCard key={elegida} propertyId={elegida} onEstimado={alEstimar} />}
     </>}
 
     {modoActual === "rapida" && <>
@@ -125,7 +128,7 @@ export default function PredictorDeAlquiler({ demo = false }: Readonly<{ demo?: 
         </label>
       </div>
       {/* Cambiar un dato descarta la estimación anterior: la tarjeta vuelve a empezar. */}
-      <RentEstimateCard key={JSON.stringify(carga)} estimar={estimarCarga} faltante={faltante}
+      <RentEstimateCard key={JSON.stringify(carga)} estimar={estimarCarga} faltante={faltante} onEstimado={alEstimar}
         lead="Estime a cuánto se alquila una propiedad así según el mercado de la zona." />
     </>}
   </>;

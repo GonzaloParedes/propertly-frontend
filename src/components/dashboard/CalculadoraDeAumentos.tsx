@@ -8,6 +8,7 @@ import { Spinner } from "@/components/ui/Spinner";
 import { AlquiaBackendClient } from "@/lib/backend-client";
 import type { RentIncreaseResponse } from "@/lib/backend-types";
 import { copyDeError } from "@/lib/error-codes";
+import { track } from "@/lib/analytics";
 import {
   FRECUENCIA_INICIAL,
   FRECUENCIA_MAXIMA,
@@ -65,6 +66,7 @@ export default function CalculadoraDeAumentos() {
     setError(null);
     try {
       setResultado(await AlquiaBackendClient.tools.rentIncrease(armarPedido(form)));
+      track("tool_used", { tool: "calculadora" });
     } catch (e) {
       setResultado(null);
       setError(copyDeError(e, { fallback: FALLBACK }));

@@ -21,6 +21,9 @@ const mockGetMe = vi.mocked(AlquiaBackendClient.users.getMe);
 const mockLogin = vi.mocked(AlquiaBackendClient.auth.login);
 const mockLogout = vi.mocked(AlquiaBackendClient.auth.logout);
 
+vi.mock("@/lib/analytics", () => ({ identifyUser: vi.fn(), resetAnalytics: vi.fn() }));
+import { identifyUser, resetAnalytics } from "@/lib/analytics";
+
 // La sesión es el usuario entero, no sólo el correo: el nombre alimenta el
 // saludo de Inicio y la tarjeta Cuenta de Configuración.
 const USUARIO = {
@@ -215,5 +218,36 @@ describe("useAuth fuera de AuthProvider", () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     expect(() => render(<Bare />)).toThrow("useAuth must be used inside AuthProvider");
     spy.mockRestore();
+  });
+});
+
+describe("analítica (ALQ-249)", () => {
+  it("identifica con el id interno, sin correo ni nombre, cuando hay sesión", async () => {
+    mockGetMe.mockResolvedValueOnce(USUARIO);
+    renderAuth();
+    await waitFor(() => expect(screen.getByText(SESION)).toBeInTheDocument());
+    expect(identifyUser).toHaveBeenCalledTimes(1);
+    expect(identifyUser).toHaveBeenCalledWith(1);
+    expect(JSON.stringify(vi.mocked(identifyUser).mock.calls)).not.toMatch(/test@test|Ricardo|Rosas/);
+  });
+
+  it("resetea al cerrar sesión", async () => {
+    mockGetMe.mockResolvedValueOnce(USUARIO);
+    mockLogout.mockResolvedValueOnce(undefined);
+    renderAuth();
+    await waitFor(() => expect(screen.getByText(SESION)).toBeInTheDocument());
+    await userEvent.click(screen.getByRole("button", { name: "Logout" }));
+    await waitFor(() => expect(screen.getByText("Sin sesión")).toBeInTheDocument());
+    expect(resetAnalytics).toHaveBeenCalled();
+  });
+
+  it("no vuelve a identificar al mismo usuario si la sesión se re-adopta", async () => {
+    mockGetMe.mockResolvedValueOnce(USUARIO).mockResolvedValueOnce({ ...USUARIO, firstName: "Otro" });
+    mockLogin.mockResolvedValueOnce(undefined);
+    renderAuth();
+    await waitFor(() => expect(screen.getByText(SESION)).toBeInTheDocument());
+    await userEvent.click(screen.getByRole("button", { name: "Login" }));
+    await waitFor(() => expect(screen.getByText(/Otro/)).toBeInTheDocument());
+    expect(identifyUser).toHaveBeenCalledTimes(1);
   });
 });
