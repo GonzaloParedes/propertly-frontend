@@ -4,16 +4,15 @@ import Link from "next/link";
 import { useId, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
 import {
-  nombreDelPlanPublico,
-  planPublico,
+  nombreDelPlan,
+  pesos,
+  planDeLista,
   recomendarPlan,
-  type CodigoDePlanPublico,
+  type CodigoDePlan,
   type PeriodoDeCobro,
-  type PlanPublico,
+  type Plan,
 } from "@/lib/suscripcion";
 import "./plan-picker.css";
-
-const pesos = (monto: number) => `$${monto.toLocaleString("es-AR", { maximumFractionDigits: 0 })}`;
 
 /** Lo que hace el botón de una tarjeta: ir a un enlace o llamar a algo. Cambia según dónde se muestra el selector. */
 export type AccionDeTarjeta =
@@ -32,7 +31,7 @@ const TODOS_INCLUYEN = [
 const MAXIMO_DEL_RECOMENDADOR = 40;
 
 /** La acción de cada tarjeta en la landing: crear cuenta en Basic, probar 30 días en Pro y Ultra. */
-function accionDeLaLanding(plan: PlanPublico): AccionDeTarjeta {
+function accionDeLaLanding(plan: Plan): AccionDeTarjeta {
   if (plan.code === "BASIC") return { tipo: "enlace", texto: "Crear cuenta gratis", href: "/registro", secundario: true };
   return { tipo: "enlace", texto: "Probar 30 días gratis", href: "/registro", secundario: plan.code !== "PRO", nota: "El primer cobro es cuando termina la prueba." };
 }
@@ -44,7 +43,7 @@ function Item({ texto, incluido = true }: Readonly<{ texto: string; incluido?: b
 }
 
 function Tarjeta({ plan, periodo, actual, recomendado, accion, enLaApp }: Readonly<{
-  plan: PlanPublico;
+  plan: Plan;
   periodo: PeriodoDeCobro;
   actual: boolean;
   recomendado: boolean;
@@ -77,7 +76,7 @@ function Tarjeta({ plan, periodo, actual, recomendado, accion, enLaApp }: Readon
 
   const clases = `pp-boton${accion.secundario ? " pp-boton--sec" : ""}`;
   return <article className="pp-plan" aria-labelledby={idNombre} data-destacado={destacado || undefined} data-recomendado={recomendado || undefined}>
-    <div className="pp-plan__tope"><h3 id={idNombre} className="pp-plan__nombre">{nombreDelPlanPublico(plan.code)}</h3>{chip}</div>
+    <div className="pp-plan__tope"><h3 id={idNombre} className="pp-plan__nombre">{nombreDelPlan(plan.code)}</h3>{chip}</div>
     <p className="pp-plan__para">{para}</p>
     <p className="pp-plan__precio"><b>{pesos(precio.baseAmount)}</b><span>{unidad}</span></p>
     <p className="pp-plan__equivale">{equivale}</p>
@@ -103,10 +102,10 @@ function Tarjeta({ plan, periodo, actual, recomendado, accion, enLaApp }: Readon
  * (sin él, los de la landing), `activosIniciales` es dónde arranca el recomendador y `aviso` un texto sobre las tarjetas.
  */
 export default function PlanPicker({ planes, actual, activosIniciales = 7, accionDe, aviso, periodoInicial = "MONTHLY", alCambiarPeriodo }: Readonly<{
-  planes: readonly PlanPublico[];
-  actual?: CodigoDePlanPublico;
+  planes: readonly Plan[];
+  actual?: CodigoDePlan;
   activosIniciales?: number;
-  accionDe?: (plan: PlanPublico, periodo: PeriodoDeCobro) => AccionDeTarjeta;
+  accionDe?: (plan: Plan, periodo: PeriodoDeCobro) => AccionDeTarjeta;
   aviso?: React.ReactNode;
   periodoInicial?: PeriodoDeCobro;
   alCambiarPeriodo?: (periodo: PeriodoDeCobro) => void;
@@ -139,7 +138,7 @@ export default function PlanPicker({ planes, actual, activosIniciales = 7, accio
 
     <div className="pp-planes">
       {(["BASIC", "PRO", "ULTRA"] as const).map((codigo) => {
-        const plan = planPublico(planes, codigo);
+        const plan = planDeLista(planes, codigo);
         return <Tarjeta key={codigo} plan={plan} periodo={periodo} actual={actual === codigo} recomendado={recomendacion.plan.code === codigo}
           accion={(accionDe ?? accionDeLaLanding)(plan, periodo)} enLaApp={accionDe !== undefined} />;
       })}
@@ -155,7 +154,7 @@ export default function PlanPicker({ planes, actual, activosIniciales = 7, accio
       </div>
       <div className="pp-recomienda__res" id={`${idCantidad}-res`} aria-live="polite">
         <small>Le conviene</small>
-        <b>{nombreDelPlanPublico(sugerido.code)} · {precioRecomendado}</b>
+        <b>{nombreDelPlan(sugerido.code)} · {precioRecomendado}</b>
         <p>{detalle}</p>
       </div>
     </div>

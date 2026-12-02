@@ -1,16 +1,14 @@
 import { Icon } from "@/components/ui/Icon";
-import { planPublico, PLANES_DE_RESPALDO, type PlanPublico } from "@/lib/suscripcion";
+import { pesos, planDeLista, PLANES_DE_RESPALDO, type Plan } from "@/lib/suscripcion";
 
 /*
  * Cada respuesta dice sólo lo que la app hace hoy. Los precios salen de los mismos planes que la sección
  * «Precios» (de `GET /plans`, o su respaldo), así que la respuesta no se desactualiza sola.
  */
-const pesos = (monto: number) => `$${monto.toLocaleString("es-AR", { maximumFractionDigits: 0 })}`;
-
-function preguntas(planes: readonly PlanPublico[]): readonly { pregunta: string; respuesta: React.ReactNode }[] {
-  const basic = planPublico(planes, "BASIC");
-  const pro = planPublico(planes, "PRO");
-  const ultra = planPublico(planes, "ULTRA");
+function preguntas(planes: readonly Plan[]): readonly { pregunta: string; respuesta: React.ReactNode }[] {
+  const basic = planDeLista(planes, "BASIC");
+  const pro = planDeLista(planes, "PRO");
+  const ultra = planDeLista(planes, "ULTRA");
   return [
     {
       pregunta: "¿Cuánto cuesta?",
@@ -49,7 +47,7 @@ function preguntas(planes: readonly PlanPublico[]): readonly { pregunta: string;
   ];
 }
 
-export default function Preguntas({ planes = PLANES_DE_RESPALDO }: Readonly<{ planes?: readonly PlanPublico[] }>) {
+export default function Preguntas({ planes = PLANES_DE_RESPALDO }: Readonly<{ planes?: readonly Plan[] }>) {
   return <section className="lp-seccion lp-preguntas" id="preguntas" aria-labelledby="lp-preguntas-titulo">
     <div className="lp-wrap lp-preguntas__grilla">
       <h2 id="lp-preguntas-titulo">Preguntas frecuentes</h2>

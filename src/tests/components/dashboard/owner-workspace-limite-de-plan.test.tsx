@@ -5,7 +5,7 @@ import OwnerWorkspace from "@/components/dashboard/OwnerWorkspace";
 import { ApiError } from "@/lib/api";
 import { ERROR } from "@/lib/error-codes";
 import { SuscripcionApi } from "@/lib/suscripcion";
-import { GRATIS, PROPIETARIO } from "@/tests/suscripcion-datos";
+import { SUB_BASIC, SUB_PRO } from "@/tests/suscripcion-datos";
 
 vi.mock("@/context/auth-context", () => ({
   useAuth: () => ({ user: null, isLoading: false }),
@@ -46,8 +46,8 @@ const obtener = vi.mocked(SuscripcionApi.obtener);
 const iniciarPrueba = vi.mocked(SuscripcionApi.iniciarPrueba);
 const borradores = vi.mocked(AlquiaBackendClient.contractDrafts.list);
 
-const AL_LIMITE = { ...GRATIS, activeContracts: 2 };
-const EN_PRUEBA = { ...PROPIETARIO, status: "TRIALING" as const, trialEndsAt: "2026-12-30", activeContracts: 2, limit: 10, nextCharge: null };
+const AL_LIMITE = { ...SUB_BASIC, activeContracts: 2 };
+const EN_PRUEBA = { ...SUB_PRO, status: "TRIALING" as const, trialEndsAt: "2026-12-30", activeContracts: 2, limit: 10, nextCharge: null };
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -68,11 +68,11 @@ describe("«Nuevo contrato» con el plan al límite", () => {
     await abrir();
     expect(await screen.findByRole("dialog", { name: "Llegó al límite de su plan" })).toBeInTheDocument();
     expect(asistente()).not.toBeInTheDocument();
-    expect(screen.getByText(/El plan Gratis incluye 2 contratos activos/)).toBeInTheDocument();
+    expect(screen.getByText(/El plan Basic incluye 2 contratos activos/)).toBeInTheDocument();
   });
 
   it("con contratos que caben abre el asistente", async () => {
-    obtener.mockResolvedValue(GRATIS);
+    obtener.mockResolvedValue(SUB_BASIC);
     await abrir();
     expect(await screen.findByRole("region", { name: "Asistente de nuevo contrato" })).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -100,19 +100,19 @@ describe("«Nuevo contrato» con el plan al límite", () => {
     obtener.mockResolvedValue(AL_LIMITE);
     iniciarPrueba.mockResolvedValue(EN_PRUEBA);
     await abrir();
-    await userEvent.click(await screen.findByRole("button", { name: "Probar 30 días gratis" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Probar Pro 30 días gratis" }));
 
     expect(await screen.findByRole("region", { name: "Asistente de nuevo contrato" })).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(iniciarPrueba).toHaveBeenCalledOnce();
-    expect(screen.getByText(/Empezó su prueba de 30 días\. Puede tener hasta 10 contratos activos\./)).toBeInTheDocument();
+    expect(screen.getByText(/Empezó su prueba de 30 días del plan Pro\. Puede tener hasta 10 contratos activos\./)).toBeInTheDocument();
   });
 
   it("sin prueba disponible, el cartel lleva a los planes", async () => {
     obtener.mockResolvedValue({ ...AL_LIMITE, trialAvailable: false });
     await abrir();
     expect(await screen.findByRole("link", { name: "Ver planes" })).toHaveAttribute("href", "/dashboard/plan/pagar");
-    expect(screen.queryByRole("button", { name: "Probar 30 días gratis" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Probar Pro 30 días gratis" })).not.toBeInTheDocument();
   });
 
   it("cerrar el cartel no abre nada", async () => {
@@ -126,7 +126,7 @@ describe("«Nuevo contrato» con el plan al límite", () => {
 
 describe("rechazo del backend al final del asistente", () => {
   it("abre el cartel encima y conserva lo cargado", async () => {
-    obtener.mockResolvedValueOnce(GRATIS).mockResolvedValue(AL_LIMITE);
+    obtener.mockResolvedValueOnce(SUB_BASIC).mockResolvedValue(AL_LIMITE);
     await abrir();
     await userEvent.type(await screen.findByLabelText("Alquiler"), "450000");
     await userEvent.click(screen.getByRole("button", { name: "Crear contrato" }));
@@ -136,12 +136,12 @@ describe("rechazo del backend al final del asistente", () => {
   });
 
   it("si la prueba se inicia desde ahí, el cartel se va y el asistente sigue con lo suyo", async () => {
-    obtener.mockResolvedValueOnce(GRATIS).mockResolvedValue(AL_LIMITE);
+    obtener.mockResolvedValueOnce(SUB_BASIC).mockResolvedValue(AL_LIMITE);
     iniciarPrueba.mockResolvedValue(EN_PRUEBA);
     await abrir();
     await userEvent.type(await screen.findByLabelText("Alquiler"), "450000");
     await userEvent.click(screen.getByRole("button", { name: "Crear contrato" }));
-    await userEvent.click(await screen.findByRole("button", { name: "Probar 30 días gratis" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Probar Pro 30 días gratis" }));
 
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(screen.getByLabelText("Alquiler")).toHaveValue("450000");
@@ -149,12 +149,12 @@ describe("rechazo del backend al final del asistente", () => {
   });
 
   it("si la suscripción no se puede leer, igual abre el cartel con lo que dijo el backend", async () => {
-    obtener.mockResolvedValueOnce(GRATIS).mockRejectedValue(new ApiError(500, "boom"));
+    obtener.mockResolvedValueOnce(SUB_BASIC).mockRejectedValue(new ApiError(500, "boom"));
     await abrir();
     await userEvent.click(await screen.findByRole("button", { name: "Crear contrato" }));
 
-    expect(await screen.findByText(/El plan Gratis incluye 2 contratos activos/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Probar 30 días gratis" })).not.toBeInTheDocument();
+    expect(await screen.findByText(/El plan Basic incluye 2 contratos activos/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Probar Pro 30 días gratis" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Ver planes" })).toBeInTheDocument();
   });
 });

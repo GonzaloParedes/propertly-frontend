@@ -213,7 +213,7 @@ días restantes o total del checkout): un ajuste del contrato con el backend es 
 
 - **«Plan» es una sección de Configuración**, no una pantalla: una tarjeta que ocupa las dos columnas
   (`.owner-card--plan`, ancla `#plan`) y va primera, porque es la que más cambia. Muestra el nombre
-  («Plan Gratis»), una píldora de estado con ícono y palabra (Activo / En prueba / Pago pendiente /
+  («Plan Basic»), una píldora de estado con ícono y palabra (Activo / En prueba / Pago pendiente /
   Termina el …), el uso como barra + «X de N contratos activos», facturación y próximo cobro, y los
   cobros anteriores.
 - **El uso va en barra y en palabras.** La barra (`role="progressbar"`) es el resumen a simple vista;
@@ -243,50 +243,63 @@ días restantes o total del checkout): un ajuste del contrato con el backend es 
   monto, las fechas del período y la píldora Aprobado/Rechazado (ícono + palabra); lo simulado lleva
   la etiqueta «Simulado».
 
-### 12 · Límite de contratos y checkout simulado (ALQ-238)
+**Revisado en ALQ-245 (Basic / Pro / Ultra):**
+
+- **Nombres:** Basic, Pro, Ultra (códigos `BASIC`, `PRO`, `ULTRA`). Ya no hay Gratis, Propietario ni Inmobiliaria.
+- **Una sola acción para cambiar de plan:** «Ver planes», enlace al selector (`/dashboard/plan/pagar`). En Basic es
+  la única acción: «Probar 30 días gratis» salió de la sección y vive en las tarjetas del selector. En una prueba
+  sin forma de pago, el primario es «Cargar forma de pago» (abre directo el checkout de ese plan).
+- **Cambio programado:** con `scheduledPlan` la sección dice «Pasa a Pro el dd/mm», el próximo cobro muestra el
+  monto del plan nuevo y aparece «Mantener Ultra» (secundario), que llama a `resume` y deshace el cambio.
+- **Ultra no tiene tope, así que no hay barra de uso:** dice «X contratos activos (sin tope)» y cuántos se
+  cobran de más sobre los incluidos. La barra sólo existe contra un límite (Basic y Pro).
+
+### 12 · Límite de contratos y «Cambiar de plan» (ALQ-238, ALQ-245)
 
 - **Dónde se mira el plan.** «Nuevo contrato» (todos sus botones, que pasan por `nuevoContrato` de
   `OwnerWorkspace`) lee la suscripción **antes** de ofrecer borradores o abrir el asistente. Con
-  `activeContracts >= limit` abre el cartel en lugar del asistente. La carga desde el PDF no tiene
-  entrada propia: es una de las dos formas de cargar que ofrece el asistente, así que queda cubierta
-  por la misma lectura. Retomar un borrador no la hace: si ahí se llega al límite, lo frena el backend.
+  `activeContracts >= limit` (Ultra, con `limit` nulo, nunca) abre el cartel en lugar del asistente. La carga
+  desde el PDF no tiene entrada propia: es una de las dos formas de cargar que ofrece el asistente, así que
+  queda cubierta por la misma lectura. Retomar un borrador no la hace: si ahí se llega al límite, lo frena el backend.
 - **Falla abierta.** Si la suscripción no se puede leer, se abre el asistente igual: el backend hace
   cumplir el límite al crear y una lectura caída no puede trabar el alta.
-- **El cartel** (`LimiteDeContratos`) es un diálogo modal de la app: título «Llegó al límite de su
-  plan», cuántos contratos incluye el plan, la barra de uso («2 de 2 · Plan Gratis») y las acciones
-  apiladas a lo ancho. Con prueba disponible, «Probar 30 días gratis» es el primario y «Ver planes»
-  (enlace al checkout) el secundario; sin prueba, «Ver planes» es el primario. Toma el foco en la
-  acción principal, lo mantiene adentro con Tab, se cierra con Escape y devuelve el foco a lo que lo
-  abrió. El error de la prueba va inline; un `trial-not-available` quita la prueba del cartel.
-- **La prueba desde el cartel** arranca y sigue con lo que se quería hacer: antes del asistente, abre
-  el asistente (o los borradores); tras un rechazo, deja el asistente como estaba.
-- **Rechazo al final del asistente.** `plan-active-contract-limit-reached` en el alta —manual o desde
-  el PDF— no se muestra como error del asistente: se llama a `onLimiteDeContratos` y el panel abre el
-  mismo cartel **encima**. El asistente no se desmonta ni toca su estado, así que lo cargado y el
-  borrador siguen ahí. Manda lo que dijo el backend (`limit`, `current`, `plan`); la suscripción sólo
-  aporta si la prueba sigue disponible. Sin quien atienda el callback, el error sale inline con su copy.
-  «Ver planes» sí sale del asistente: lo cargado queda en el borrador guardado.
-- **Checkout** (`/dashboard/plan/pagar`, `PagarPlan`): período mensual/anual como chips, contratos
-  extra con el `Counter` de 0 a 15 (nunca ofrece más de lo que el plan admite), resumen con el total
-  que sale de `GET /plans` (nada hardcodeado; el ahorro anual se calcula) y «Confirmar y activar». En
-  celular el resumen y el botón van **después** del formulario, a lo ancho (regla de apilado 1).
-- **«Pago de prueba: no se cobra nada.»** está siempre arriba mientras la facturación sea simulada
-  (también si no se pudo leer la suscripción: ante la duda, se avisa). Los campos de la tarjeta son
-  ilustrativos, lo dicen, no se leen y **nunca se envían**: lo único que viaja del medio de pago es un
-  token, `mock_ok` o, con el interruptor «Simular pago rechazado», `mock_decline`.
-- **Aprobado** vuelve a Configuración (`#plan`) con un toast y avisa al resto del panel; **rechazado**
-  muestra el error inline junto al botón y deja período, extras e interruptor como estaban.
-- **Pagar durante la prueba no la gasta; se cobra al terminar.** Con la suscripción en prueba, o en Gratis
-  con la prueba disponible, el checkout no cobra hoy: en lugar de «Total hoy» dice «Hoy no se cobra
-  nada» y muestra «Primer cobro: $ X el <fecha>» (fin de la prueba; hoy + 30 días si todavía no empezó).
-  El botón es «Confirmar» o «Empezar la prueba»; el toast dice que la prueba está activa y cuándo es el
-  primer cobro. Sólo con la prueba ya usada el checkout cobra hoy («Total hoy», «Confirmar y activar»).
-  Cambiar período o extras de un plan pagado sigue siendo un cobro nuevo desde hoy, sin prorratear.
-- **Forma de pago en la sección Plan** (`paymentMethodOnFile`): en prueba con forma de pago, «Primer cobro»
-  y «Cambiar de plan»; sin ella, «Cargar forma de pago» (primario, al checkout) y el aviso de que el plan
-  vuelve a Gratis al terminar. El cartel del panel dice lo mismo y su acción pasa a «Cargar forma de pago».
-- **Pendiente:** el menú lateral no marca «Configuración» en esta ruta (vive fuera de
-  `/dashboard/configuracion`); el enlace «Volver a Configuración» es el camino de vuelta.
+- **El cartel** (`LimiteDeContratos`) es un diálogo modal de la app: título «Llegó al límite de su plan», cuántos
+  contratos incluye el plan, la barra de uso y las acciones apiladas a lo ancho. Con prueba disponible,
+  «Probar Pro 30 días gratis» (empieza la prueba de **Pro**; en un plan gratis «Probar 30 días gratis» solo era ambiguo) es el primario y «Ver planes» (enlace al selector) el
+  secundario; sin prueba, «Ver planes» es el primario. Toma el foco en la acción principal, lo mantiene adentro
+  con Tab, se cierra con Escape y devuelve el foco a lo que lo abrió.
+- **Rechazo al final del asistente.** `plan-active-contract-limit-reached` en el alta —manual o desde el
+  PDF— llama a `onLimiteDeContratos` y el panel abre el mismo cartel **encima**, sin tocar el asistente ni su
+  borrador. Manda lo que dijo el backend (`limit`, `current`, `plan`). Sin quien atienda el callback, el error sale inline.
+- **«Cambiar de plan» es el selector compartido en dos pasos.** Paso 1: `PlanPicker` en modo app, con el plan
+  actual marcado «Su plan actual» (deshabilitado), el recomendador arrancando en los contratos activos del
+  propietario y el botón de cada tarjeta según dónde está:
+
+  | Está en | Pro | Ultra | Basic |
+  |---|---|---|---|
+  | Basic con prueba | «Empezar 30 días gratis» (hoy no se cobra) | ídem | Su plan actual |
+  | Basic sin prueba | «Elegir Pro» (se cobra hoy) | «Elegir Ultra» | Su plan actual |
+  | Pro pago | Su plan actual + próximo cobro | «Pasar a Ultra» (se cobra desde hoy) | «Cambiar a Basic» (al terminar el período, llama a cancelar) |
+  | En prueba | Su plan actual (o «Cargar forma de pago») | «Pasar a Ultra» (hoy no se cobra) | «Cambiar a Basic» (la prueba termina hoy) |
+  | Ultra pago | «Cambiar a Pro» (desde el próximo cobro, dd/mm) | Su plan actual | «Cambiar a Basic» |
+
+  **Bajar de plan se permite y empieza en el próximo cobro.** «Cambiar a Pro» desde Ultra no tiene paso de pago: abre
+  en la misma página una confirmación («Sigue con el plan Ultra hasta el dd/mm. Desde ahí pasa a Pro por $X. Hoy no
+  se cobra nada.», con «No, mantener Ultra»), sin campos de tarjeta, y llama al checkout sin token si ya hay forma
+  de pago. Éxito: toast «Su plan pasa a Pro el dd/mm.» y vuelta a Configuración. Con un cambio ya programado, la
+  tarjeta de destino dice «Programado para el dd/mm» (apagada) y la actual sigue diciendo «Su plan actual».
+- **Paso 2: checkout simulado** del plan y período elegidos («Confirmar su plan»), sin contador de extras en
+  ningún lado. Resumen con el plan base y, en Ultra, los contratos de más al momento ($5.000 cada uno); el
+  total sale de `GET /plans`. «Pago de prueba: no se cobra nada.» siempre arriba mientras la facturación sea
+  simulada. Los campos de la tarjeta son ilustrativos, no se leen y nunca se envían: del medio de pago sólo viaja
+  un token, `mock_ok` o, con «Simular pago rechazado», `mock_decline`.
+- **Durante o antes de la prueba no se cobra hoy:** en lugar de «Total hoy» dice «Hoy no se cobra nada» y
+  «Primer cobro: $ X el <fecha>» (fin de la prueba, o hoy + 30 días). Botones «Confirmar» / «Empezar la
+  prueba»; el toast dice que la prueba está activa y cuándo es el primer cobro. Sólo con la prueba ya usada el
+  checkout cobra hoy («Total hoy», «Confirmar y activar»).
+- **Aprobado** vuelve a Configuración (`#plan`) con un toast y avisa al resto del panel; **rechazado** muestra
+  el error inline y deja plan, período e interruptor como estaban. «Volver a los planes» regresa al paso 1.
+- **Pendiente:** el menú lateral no marca «Configuración» en esta ruta (vive fuera de `/dashboard/configuracion`).
 
 ### 13 · Precios en la landing y selector de planes (ALQ-100, ALQ-245)
 

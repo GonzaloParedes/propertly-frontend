@@ -1,4 +1,4 @@
-import { PLANES_DE_RESPALDO, planesORespaldo, type PlanPublico } from "@/lib/suscripcion";
+import { PLANES_DE_RESPALDO, planesORespaldo, type Plan } from "@/lib/suscripcion";
 
 const REVALIDAR_CADA_SEGUNDOS = 3600;
 const ESPERA_MAXIMA_MS = 3000;
@@ -8,7 +8,7 @@ const ESPERA_MAXIMA_MS = 3000;
  * Se revalidan cada hora. Sin `NEXT_PUBLIC_API_URL`, o si el backend no contesta a tiempo o contesta mal, la página
  * sale igual con los precios de ALQ-232 (`PLANES_DE_RESPALDO`): una landing sin precios no se publica.
  */
-export async function planesPublicos(): Promise<PlanPublico[]> {
+export async function planesPublicos(): Promise<Plan[]> {
   const base = process.env.NEXT_PUBLIC_API_URL?.trim();
   if (!base) return [...PLANES_DE_RESPALDO];
   try {

@@ -8,35 +8,59 @@ import {
   diasHasta,
   estaAlLimite,
   finDeLaGracia,
-  limiteConExtras,
-  maximoDeExtras,
+  costoDelPlan,
+  planesORespaldo,
+  PLANES_DE_RESPALDO,
+  recomendarPlan,
   porcentajeDeUso,
   sumarDias,
   textoDeDiasRestantes,
-  totalDelPlan,
 } from "@/lib/suscripcion";
-import { GRATIS, PLANES, PROPIETARIO } from "@/tests/suscripcion-datos";
+import { SUB_BASIC, PLANES_API, SUB_PRO, SUB_ULTRA } from "@/tests/suscripcion-datos";
 
-const [, OWNER, AGENCY] = PLANES;
+const [BASIC, PRO, ULTRA] = PLANES_API;
 const HOY = new Date("2026-11-30T15:00:00Z");
 
-describe("totalDelPlan", () => {
-  it("suma el precio base y los extra del período elegido", () => {
-    expect(totalDelPlan(OWNER, "MONTHLY", 0)).toBe(15000);
-    expect(totalDelPlan(OWNER, "MONTHLY", 2)).toBe(19000);
-    expect(totalDelPlan(OWNER, "YEARLY", 0)).toBe(150000);
+describe("costoDelPlan", () => {
+  it("Basic y Pro cuestan su precio fijo, sin importar cuántos contratos tenga", () => {
+    expect(costoDelPlan(BASIC, "MONTHLY", 2)).toBe(0);
+    expect(costoDelPlan(PRO, "MONTHLY", 3)).toBe(15000);
+    expect(costoDelPlan(PRO, "YEARLY", 10)).toBe(150000);
   });
 
-  it("el límite del checkout son los incluidos más los extra", () => {
-    expect(limiteConExtras(OWNER, 2)).toBe(12);
+  it("Ultra suma $5.000 por mes por cada contrato por encima de los 20 incluidos", () => {
+    expect(costoDelPlan(ULTRA, "MONTHLY", 12)).toBe(25000);
+    expect(costoDelPlan(ULTRA, "MONTHLY", 20)).toBe(25000);
+    expect(costoDelPlan(ULTRA, "MONTHLY", 23)).toBe(40000);
+    expect(costoDelPlan(ULTRA, "YEARLY", 23)).toBe(400000);
   });
 });
 
-describe("maximoDeExtras", () => {
-  it("no pasa de 15 ni de lo que permite el plan", () => {
-    expect(maximoDeExtras(OWNER)).toBe(15);
-    expect(maximoDeExtras({ ...OWNER, maxContracts: 12 })).toBe(2);
-    expect(maximoDeExtras(AGENCY)).toBe(15);
+describe("recomendarPlan", () => {
+  it("elige el plan más barato que admite los contratos", () => {
+    expect(recomendarPlan(PLANES_API, 2, "MONTHLY").plan.code).toBe("BASIC");
+    expect(recomendarPlan(PLANES_API, 3, "MONTHLY").plan.code).toBe("PRO");
+    expect(recomendarPlan(PLANES_API, 10, "MONTHLY").plan.code).toBe("PRO");
+    expect(recomendarPlan(PLANES_API, 11, "MONTHLY").plan.code).toBe("ULTRA");
+  });
+
+  it("a Ultra le cuenta los contratos de más y su costo", () => {
+    expect(recomendarPlan(PLANES_API, 23, "MONTHLY")).toMatchObject({ demas: 3, costo: 40000 });
+    expect(recomendarPlan(PLANES_API, 15, "MONTHLY")).toMatchObject({ demas: 0, costo: 25000 });
+  });
+});
+
+describe("planesORespaldo", () => {
+  it("un plan mal formado o ausente se reemplaza por el respaldo, plan por plan", () => {
+    const planes = planesORespaldo([{ code: "PRO", includedContracts: 10 }, PLANES_API[0]]);
+    expect(planes.map((p) => p.code)).toEqual(["BASIC", "PRO", "ULTRA"]);
+    expect(planes[1]).toEqual(PLANES_DE_RESPALDO[1]);
+  });
+
+  it("el respaldo tiene los precios de ALQ-245", () => {
+    expect(PLANES_DE_RESPALDO.map((p) => [p.code, p.monthly.baseAmount, p.yearly.baseAmount, p.monthly.extraContractAmount])).toEqual([
+      ["BASIC", 0, 0, 0], ["PRO", 15000, 150000, 0], ["ULTRA", 25000, 250000, 5000],
+    ]);
   });
 });
 
@@ -48,8 +72,12 @@ describe("uso y días", () => {
   });
 
   it("está al límite cuando los activos alcanzan el tope", () => {
-    expect(estaAlLimite({ ...GRATIS, activeContracts: 2 })).toBe(true);
-    expect(estaAlLimite(GRATIS)).toBe(false);
+    expect(estaAlLimite({ ...SUB_BASIC, activeContracts: 2 })).toBe(true);
+    expect(estaAlLimite(SUB_BASIC)).toBe(false);
+  });
+
+  it("Ultra no tiene tope: nunca está al límite", () => {
+    expect(estaAlLimite({ ...SUB_ULTRA, activeContracts: 500 })).toBe(false);
   });
 
   it("cuenta los días de calendario hasta una fecha", () => {
@@ -59,9 +87,9 @@ describe("uso y días", () => {
   });
 
   it("los días de prueba no bajan de cero y sólo existen mientras se prueba", () => {
-    expect(diasDePruebaRestantes({ ...PROPIETARIO, status: "TRIALING", trialEndsAt: "2026-12-23" }, HOY)).toBe(23);
-    expect(diasDePruebaRestantes({ ...PROPIETARIO, status: "TRIALING", trialEndsAt: "2026-11-20" }, HOY)).toBe(0);
-    expect(diasDePruebaRestantes(PROPIETARIO, HOY)).toBeNull();
+    expect(diasDePruebaRestantes({ ...SUB_PRO, status: "TRIALING", trialEndsAt: "2026-12-23" }, HOY)).toBe(23);
+    expect(diasDePruebaRestantes({ ...SUB_PRO, status: "TRIALING", trialEndsAt: "2026-11-20" }, HOY)).toBe(0);
+    expect(diasDePruebaRestantes(SUB_PRO, HOY)).toBeNull();
   });
 
   it("dice los días en singular, plural y el último día", () => {
@@ -75,13 +103,13 @@ describe("uso y días", () => {
   });
 
   it("la gracia de una mora termina 7 días después de la primera falla", () => {
-    expect(finDeLaGracia({ ...PROPIETARIO, status: "PAST_DUE", pastDueSince: "2026-11-28" })).toBe("2026-12-05");
-    expect(finDeLaGracia(PROPIETARIO)).toBeNull();
+    expect(finDeLaGracia({ ...SUB_PRO, status: "PAST_DUE", pastDueSince: "2026-11-28" })).toBe("2026-12-05");
+    expect(finDeLaGracia(SUB_PRO)).toBeNull();
   });
 });
 
 describe("avisoDePlan", () => {
-  const enPrueba = (trialEndsAt: string) => ({ ...PROPIETARIO, status: "TRIALING" as const, trialEndsAt });
+  const enPrueba = (trialEndsAt: string) => ({ ...SUB_PRO, status: "TRIALING" as const, trialEndsAt, paymentMethodOnFile: false });
 
   it("avisa con la prueba a 7 días o menos", () => {
     expect(avisoDePlan(enPrueba("2026-12-07"), HOY)).toEqual({ tipo: "prueba", dias: 7, sinFormaDePago: true });
@@ -90,19 +118,19 @@ describe("avisoDePlan", () => {
 
   it("no avisa con la prueba a más de 7 días, ni en un plan normal", () => {
     expect(avisoDePlan(enPrueba("2026-12-08"), HOY)).toBeNull();
-    expect(avisoDePlan(PROPIETARIO, HOY)).toBeNull();
-    expect(avisoDePlan(GRATIS, HOY)).toBeNull();
+    expect(avisoDePlan(SUB_PRO, HOY)).toBeNull();
+    expect(avisoDePlan(SUB_BASIC, HOY)).toBeNull();
   });
 
   it("avisa siempre con el pago en mora", () => {
-    expect(avisoDePlan({ ...PROPIETARIO, status: "PAST_DUE", pastDueSince: "2026-11-28" }, HOY)).toEqual({ tipo: "mora", hasta: "2026-12-05" });
+    expect(avisoDePlan({ ...SUB_PRO, status: "PAST_DUE", pastDueSince: "2026-11-28" }, HOY)).toEqual({ tipo: "mora", hasta: "2026-12-05" });
   });
 });
 
 describe("errores del plan", () => {
   it("lee el límite, lo actual y el plan de las extensiones", () => {
-    const err = new ApiError(409, "x", ERROR.PLAN_ACTIVE_CONTRACT_LIMIT_REACHED, null, { limit: 2, current: 2, plan: "FREE" });
-    expect(datosDelLimite(err)).toEqual({ limit: 2, current: 2, plan: "FREE" });
+    const err = new ApiError(409, "x", ERROR.PLAN_ACTIVE_CONTRACT_LIMIT_REACHED, null, { limit: 2, current: 2, plan: "BASIC" });
+    expect(datosDelLimite(err)).toEqual({ limit: 2, current: 2, plan: "BASIC" });
     expect(datosDelLimite(new Error("otro"))).toEqual({ limit: null, current: null, plan: null });
   });
 
@@ -124,14 +152,26 @@ describe("cliente", () => {
   }
 
   it("lee los planes y la suscripción con GET", async () => {
-    const fetchMock = responder(PLANES);
+    const fetchMock = responder(PLANES_API);
     await SuscripcionApi.planes();
     await SuscripcionApi.obtener();
     expect(fetchMock.mock.calls.map(([url, init]) => `${init.method} ${url}`)).toEqual(["GET /plans", "GET /users/me/subscription"]);
   });
 
+  it("la prueba empieza Pro salvo que se pida Ultra", async () => {
+    const fetchMock = responder(SUB_PRO);
+    await SuscripcionApi.iniciarPrueba();
+    await SuscripcionApi.iniciarPrueba("ULTRA");
+    expect(fetchMock.mock.calls.map(([, init]) => JSON.parse(init.body))).toEqual([{ plan: "PRO" }, { plan: "ULTRA" }]);
+  });
+
+  it("los planes que llegan mal formados se completan con el respaldo", async () => {
+    responder([{ code: "ULTRA", nada: true }]);
+    expect(await SuscripcionApi.planes()).toEqual([...PLANES_DE_RESPALDO]);
+  });
+
   it("las acciones son POST con el header anti-CSRF", async () => {
-    const fetchMock = responder(PROPIETARIO);
+    const fetchMock = responder(SUB_PRO);
     await SuscripcionApi.iniciarPrueba();
     await SuscripcionApi.cancelar();
     await SuscripcionApi.reanudar();
@@ -143,11 +183,11 @@ describe("cliente", () => {
     for (const [, init] of fetchMock.mock.calls) expect(init.headers["X-Requested-With"]).toBe("XMLHttpRequest");
   });
 
-  it("el checkout manda sólo el plan, el período, los extra y el token", async () => {
-    const fetchMock = responder(PROPIETARIO);
-    await SuscripcionApi.pagar({ plan: "OWNER", billingPeriod: "MONTHLY", extraContracts: 2, paymentMethodToken: "mock_ok" });
+  it("el checkout manda sólo el plan, el período y el token", async () => {
+    const fetchMock = responder(SUB_PRO);
+    await SuscripcionApi.pagar({ plan: "ULTRA", billingPeriod: "MONTHLY", paymentMethodToken: "mock_ok" });
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe("/users/me/subscription/checkout");
-    expect(JSON.parse(init.body)).toEqual({ plan: "OWNER", billingPeriod: "MONTHLY", extraContracts: 2, paymentMethodToken: "mock_ok" });
+    expect(JSON.parse(init.body)).toEqual({ plan: "ULTRA", billingPeriod: "MONTHLY", paymentMethodToken: "mock_ok" });
   });
 });

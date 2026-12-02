@@ -6,7 +6,7 @@ import Momentos from "./Momentos";
 import Empezar from "./Empezar";
 import Precios from "./Precios";
 import Preguntas from "./Preguntas";
-import { PLANES_DE_RESPALDO, type PlanPublico } from "@/lib/suscripcion";
+import { PLANES_DE_RESPALDO, type Plan } from "@/lib/suscripcion";
 import { CtaFinal, Pie } from "./Cierre";
 import "./landing.css";
 import "./landing-scroll.css";
@@ -16,7 +16,7 @@ import "./landing-scroll.css";
  * de producto de Apple (landing-scroll.css). Sin soporte o con movimiento
  * reducido, se ve estática.
  */
-export default function Landing({ planes = PLANES_DE_RESPALDO }: Readonly<{ planes?: readonly PlanPublico[] }>) {
+export default function Landing({ planes = PLANES_DE_RESPALDO }: Readonly<{ planes?: readonly Plan[] }>) {
   return <div className="lp lp--scroll">
     <Nav />
     <main>
