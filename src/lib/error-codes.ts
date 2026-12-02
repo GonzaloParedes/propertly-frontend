@@ -71,6 +71,7 @@ export const ERROR = {
   TRIAL_NOT_AVAILABLE: "urn:alquia:error:trial-not-available",
   PLAN_NOT_AVAILABLE: "urn:alquia:error:plan-not-available",
   PAYMENT_DECLINED: "urn:alquia:error:payment-declined",
+  CHECKOUT_REQUIRED: "urn:alquia:error:checkout-required",
 } as const;
 
 export type ErrorType = (typeof ERROR)[keyof typeof ERROR];
@@ -160,6 +161,7 @@ const COPY: Record<string, string> = {
     "Su plan ya llegó al máximo de contratos activos. Para cargar otro, cambie de plan o finalice uno de los vigentes.",
   [ERROR.TRIAL_NOT_AVAILABLE]: "Ya usó la prueba gratis. Puede elegir un plan para seguir.",
   [ERROR.PLAN_NOT_AVAILABLE]: "Ese plan todavía no está disponible.",
+  [ERROR.CHECKOUT_REQUIRED]: "Para retomar su plan hace falta volver a elegirlo y pagarlo.",
   [ERROR.PAYMENT_DECLINED]: "Se rechazó el pago. No se cobró nada y su plan no cambió. Inténtelo de nuevo.",
 };
 

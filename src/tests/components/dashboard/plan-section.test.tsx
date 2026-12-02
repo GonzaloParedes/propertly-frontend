@@ -11,6 +11,13 @@ vi.mock("@/lib/suscripcion", async (importOriginal) => ({
   SuscripcionApi: { obtener: vi.fn(), cobros: vi.fn(), iniciarPrueba: vi.fn(), cancelar: vi.fn(), reanudar: vi.fn(), pagar: vi.fn(), planes: vi.fn() },
 }));
 
+const push = vi.fn();
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push, replace: vi.fn(), back: vi.fn(), prefetch: vi.fn() }),
+  usePathname: () => "/dashboard/configuracion",
+  useSearchParams: () => new URLSearchParams(),
+}));
+
 const api = vi.mocked(SuscripcionApi);
 
 function abrir(suscripcion: Suscripcion, cobros = COBROS) {
@@ -87,6 +94,33 @@ describe("plan Ultra", () => {
     abrir({ ...SUB_ULTRA, activeContracts: 12, billableExtraContracts: 0 }, []);
     expect(await screen.findByText("12 contratos activos (sin tope)")).toBeInTheDocument();
     expect(screen.getByText(/por encima de los incluidos se suman al cobro/)).toBeInTheDocument();
+  });
+});
+
+describe("esperando a Mercado Pago", () => {
+  const pendiente = { ...SUB_BASIC, status: "PENDING_PAYMENT" as const, simulatedBilling: false };
+
+  it("dice que espera la confirmación, sin cancelar, y ofrece volver a intentar", async () => {
+    abrir(pendiente, []);
+    expect(await screen.findByText("Esperando el pago")).toBeInTheDocument();
+    expect(screen.getByText(/Esperando la confirmación de Mercado Pago/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Cancelar|Reanudar|Mantener/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Volver a intentar" })).toHaveAttribute("href", "/dashboard/plan/pagar");
+    expect(screen.queryByRole("note")).not.toBeInTheDocument();
+  });
+
+  it("estando en un plan pago tampoco ofrece cancelar mientras espera", async () => {
+    abrir({ ...SUB_PRO, status: "PENDING_PAYMENT", simulatedBilling: false }, []);
+    await screen.findByText("Esperando el pago");
+    expect(screen.queryByRole("button", { name: "Cancelar plan" })).not.toBeInTheDocument();
+  });
+
+  it("si reanudar pide un checkout nuevo, avisa y lleva al selector de planes", async () => {
+    abrir({ ...SUB_PRO, cancelAtPeriodEnd: true, nextCharge: null, simulatedBilling: false }, []);
+    api.reanudar.mockRejectedValue(new ApiError(409, "checkout", "urn:alquia:error:checkout-required"));
+    await userEvent.click(await screen.findByRole("button", { name: "Reanudar" }));
+    expect(await screen.findByText(/hace falta volver a elegirlo y pagarlo/)).toBeInTheDocument();
+    expect(push).toHaveBeenCalledWith("/dashboard/plan/pagar");
   });
 });
 

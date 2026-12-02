@@ -11,7 +11,8 @@ import { ERROR } from "@/lib/error-codes";
 import { diferenciaEnDias, hoyEnArgentina } from "@/lib/formato";
 
 export type CodigoDePlan = "BASIC" | "PRO" | "ULTRA";
-export type EstadoDeSuscripcion = "ACTIVE" | "TRIALING" | "PAST_DUE";
+/** `PENDING_PAYMENT`: el plan elegido espera la confirmación de Mercado Pago; el plan y el límite de hoy no cambian. */
+export type EstadoDeSuscripcion = "ACTIVE" | "TRIALING" | "PAST_DUE" | "PENDING_PAYMENT";
 export type PeriodoDeCobro = "MONTHLY" | "YEARLY";
 
 export interface PrecioDePlan {
@@ -74,13 +75,16 @@ export interface PedidoDePago {
   paymentMethodToken?: TokenDePago;
 }
 
+/** La respuesta del checkout: la suscripción y, con Mercado Pago, la página a la que hay que ir a pagar. */
+export type RespuestaDeCheckout = Suscripcion & { redirectUrl?: string };
+
 export const SuscripcionApi = {
   planes: async () => planesORespaldo(await apiGet<unknown>("/plans")),
   obtener: () => apiGet<Suscripcion>("/users/me/subscription"),
   cobros: () => apiGet<Cobro[]>("/users/me/subscription/charges"),
   /** Empieza la prueba de 30 días: Pro, salvo que se pida Ultra. */
   iniciarPrueba: (plan: PlanDePago = "PRO") => apiPost<Suscripcion>("/users/me/subscription/trial", { plan }),
-  pagar: (pedido: PedidoDePago) => apiPost<Suscripcion>("/users/me/subscription/checkout", pedido),
+  pagar: (pedido: PedidoDePago) => apiPost<RespuestaDeCheckout>("/users/me/subscription/checkout", pedido),
   cancelar: () => apiPost<Suscripcion>("/users/me/subscription/cancel"),
   /** Deshace una cancelación pendiente y también un cambio de plan programado. */
   reanudar: () => apiPost<Suscripcion>("/users/me/subscription/resume"),
@@ -238,10 +242,12 @@ export function textoDeDiasRestantes(dias: number): string {
 
 export type AvisoDePlan =
   | { tipo: "prueba"; dias: number; sinFormaDePago: boolean }
-  | { tipo: "mora"; hasta: string | null };
+  | { tipo: "mora"; hasta: string | null }
+  | { tipo: "pendiente" };
 
 /** El aviso que va en todo el panel: prueba con 7 días o menos, o pago en mora. `null` si no hay nada que decir. */
 export function avisoDePlan(suscripcion: Suscripcion, ahora: Date = new Date()): AvisoDePlan | null {
+  if (suscripcion.status === "PENDING_PAYMENT") return { tipo: "pendiente" };
   if (suscripcion.status === "PAST_DUE") return { tipo: "mora", hasta: finDeLaGracia(suscripcion) };
   const dias = diasDePruebaRestantes(suscripcion, ahora);
   if (dias !== null && dias <= DIAS_PARA_AVISAR_PRUEBA) return { tipo: "prueba", dias, sinFormaDePago: !suscripcion.paymentMethodOnFile };
@@ -252,6 +258,11 @@ export function avisoDePlan(suscripcion: Suscripcion, ahora: Date = new Date()):
 
 export function esLimiteDeContratos(err: unknown): boolean {
   return err instanceof ApiError && err.type === ERROR.PLAN_ACTIVE_CONTRACT_LIMIT_REACHED;
+}
+
+/** ¿Se retomó una suscripción cancelada que ya no se puede reanudar sin volver a pagar? */
+export function requiereNuevoCheckout(err: unknown): boolean {
+  return err instanceof ApiError && err.type === ERROR.CHECKOUT_REQUIRED;
 }
 
 export function esPagoRechazado(err: unknown): boolean {

@@ -7,6 +7,9 @@ import { formatearFecha } from "@/lib/formato";
 import { RUTA_DEL_PLAN, avisoDePlan, textoDeDiasRestantes, type AvisoDePlan } from "@/lib/suscripcion";
 
 function mensajeDelAviso(aviso: AvisoDePlan): { titulo: string; detalle: string } {
+  if (aviso.tipo === "pendiente") {
+    return { titulo: "Esperando la confirmación de Mercado Pago", detalle: "Su plan nuevo se activa apenas se acredite el pago. Mientras tanto sigue con el plan de hoy." };
+  }
   if (aviso.tipo === "mora") {
     return {
       titulo: "No pudimos cobrar su plan",

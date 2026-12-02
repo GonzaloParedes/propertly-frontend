@@ -13,6 +13,9 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
+const irAUrl = vi.fn();
+vi.mock("@/lib/navegacion", () => ({ irAUrl: (url: string) => irAUrl(url) }));
+
 vi.mock("@/lib/suscripcion", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/suscripcion")>()),
   SuscripcionApi: { planes: vi.fn(), obtener: vi.fn(), pagar: vi.fn(), cancelar: vi.fn() },
@@ -348,6 +351,57 @@ describe("paso 2: checkout simulado", () => {
   it("un ?plan= desconocido se ignora y muestra el selector", async () => {
     abrir(SUB_PRO, { planInicial: "OWNER" });
     expect(await screen.findByRole("heading", { name: "Elija su plan" })).toBeInTheDocument();
+  });
+});
+
+describe("con Mercado Pago (facturación real)", () => {
+  const REAL: Suscripcion = { ...BASIC_SIN_PRUEBA, simulatedBilling: false };
+
+  it("el checkout muestra el resumen y «Continuar a Mercado Pago», sin tarjeta ni pago rechazado ni aviso de prueba", async () => {
+    abrir(REAL);
+    await elegir("Pro", "Elegir Pro");
+    expect(await screen.findByRole("heading", { name: "Plan Pro · Mensual" })).toBeInTheDocument();
+    expect(total()).toHaveTextContent("$ 15.000");
+    expect(screen.getByRole("button", { name: "Continuar a Mercado Pago" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Número de tarjeta")).not.toBeInTheDocument();
+    expect(screen.queryByRole("switch", { name: "Simular pago rechazado" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("note")).not.toBeInTheDocument();
+    expect(screen.getByText(/terminar el pago en Mercado Pago/)).toBeInTheDocument();
+  });
+
+  it("antes de la prueba dice que hoy no se cobra nada y cuándo es el primer cobro", async () => {
+    abrir({ ...REAL, trialAvailable: true });
+    await elegir("Pro", "Empezar 30 días gratis");
+    expect(await screen.findByText("Hoy no se cobra nada")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Continuar a Mercado Pago" })).toBeInTheDocument();
+  });
+
+  it("al confirmar manda el plan y el período sin token, y va a la página de Mercado Pago", async () => {
+    api.pagar.mockResolvedValue({ ...REAL, status: "PENDING_PAYMENT", redirectUrl: "https://www.mercadopago.com.ar/subscriptions/checkout?preapproval_id=abc" });
+    abrir(REAL);
+    await elegir("Ultra", "Elegir Ultra");
+    await userEvent.click(await screen.findByRole("button", { name: "Continuar a Mercado Pago" }));
+    await waitFor(() => expect(irAUrl).toHaveBeenCalledWith("https://www.mercadopago.com.ar/subscriptions/checkout?preapproval_id=abc"));
+    expect(api.pagar).toHaveBeenCalledWith({ plan: "ULTRA", billingPeriod: "MONTHLY" });
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("sin redirectUrl sigue el flujo de siempre", async () => {
+    api.pagar.mockResolvedValue(SUB_PRO);
+    abrir(REAL);
+    await elegir("Pro", "Elegir Pro");
+    await userEvent.click(await screen.findByRole("button", { name: "Continuar a Mercado Pago" }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/dashboard/configuracion#plan"));
+    expect(irAUrl).not.toHaveBeenCalled();
+  });
+
+  it("si el backend rechaza el pedido lo dice y deja reintentar", async () => {
+    api.pagar.mockRejectedValue(new ApiError(502, "mp down"));
+    abrir(REAL);
+    await elegir("Pro", "Elegir Pro");
+    await userEvent.click(await screen.findByRole("button", { name: "Continuar a Mercado Pago" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("No se cobró nada");
+    expect(screen.getByRole("button", { name: "Continuar a Mercado Pago" })).toBeEnabled();
   });
 });
 
