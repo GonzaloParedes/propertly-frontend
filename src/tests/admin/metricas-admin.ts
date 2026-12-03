@@ -6,7 +6,17 @@ export const METRICAS: AdminMetricsResponse = {
   from: "2026-11-02T15:00:00Z",
   to: "2026-12-02T15:00:00Z",
   generatedAt: "2026-12-02T15:00:00Z",
-  users: { total: 120, newInPeriod: 14, emailVerified: 98, individuals: 110, realEstateAgencies: 10, activeInPeriod: 61, businessActiveInPeriod: 55 },
+  users: { total: 120, newInPeriod: 14, emailVerified: 98, individuals: 110, realEstateAgencies: 10, activeInPeriod: 61, businessActiveInPeriod: 55,
+    dailyActiveUsers: [
+      { date: "2026-11-26", count: 4 },
+      { date: "2026-11-27", count: 0 },
+      { date: "2026-11-28", count: 7 },
+      { date: "2026-11-29", count: 3 },
+      { date: "2026-11-30", count: 0 },
+      { date: "2026-12-01", count: 8 },
+      { date: "2026-12-02", count: 5 },
+    ],
+  },
   activation: {
     usersWithProperty: 80, usersWithActiveContract: 52,
     properties: { total: 190, newInPeriod: 22 },

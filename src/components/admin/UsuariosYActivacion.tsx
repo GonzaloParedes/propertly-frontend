@@ -1,7 +1,8 @@
 import { Users } from "lucide-react";
 import type { AdminMetricsResponse } from "@/lib/backend-types";
 import { formatearNumero, formatearPromedio } from "@/lib/admin-metricas";
-import { Dato, Datos, SeccionAdmin } from "./DatosAdmin";
+import { Dato, Datos, SeccionAdmin, Subtitulo } from "./DatosAdmin";
+import GraficoUsuariosActivos from "./GraficoUsuariosActivos";
 
 export default function UsuariosYActivacion({ metricas }: Readonly<{ metricas: AdminMetricsResponse }>) {
   const { users, activation } = metricas;
@@ -20,6 +21,8 @@ export default function UsuariosYActivacion({ metricas }: Readonly<{ metricas: A
         <Dato etiqueta="Propiedades por usuario activo" valor={formatearPromedio(activation?.avgPropertiesPerActiveUser)} nota="Promedio" />
         <Dato etiqueta="Contratos por usuario activo" valor={formatearPromedio(activation?.avgContractsPerActiveUser)} nota="Promedio" />
       </Datos>
+      <Subtitulo>Usuarios activos por día</Subtitulo>
+      <GraficoUsuariosActivos datos={users?.dailyActiveUsers ?? []} />
     </SeccionAdmin>
   );
 }

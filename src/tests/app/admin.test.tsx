@@ -87,6 +87,70 @@ describe("métricas cargadas", () => {
   });
 });
 
+describe("ABL y usuarios activos por día (ALQ-259)", () => {
+  it("no muestra ABL aunque el backend siga mandando adoption.abl", async () => {
+    expect(METRICAS.adoption?.abl).toBeDefined();
+    render(<AdminPage />);
+    const producto = await screen.findByRole("region", { name: "Producto y adopción" });
+    const p = within(producto);
+    expect(p.queryByRole("heading", { name: "ABL" })).not.toBeInTheDocument();
+    for (const t of ["Propiedades con períodos", "Usuarios con períodos", "Períodos actualizados"]) {
+      expect(screen.queryByText(t)).not.toBeInTheDocument();
+    }
+    expect(p.getByText("Lectura de contratos con IA")).toBeInTheDocument();
+    expect(p.getByText("Contratos activos")).toBeInTheDocument();
+  });
+
+  it("dibuja una barra por día recibido, incluidos los días en 0", async () => {
+    render(<AdminPage />);
+    const usuarios = await screen.findByRole("region", { name: "Usuarios y activación" });
+    const u = within(usuarios);
+    expect(u.getByRole("heading", { name: "Usuarios activos por día" })).toBeInTheDocument();
+    expect(u.getAllByRole("listitem")).toHaveLength(7);
+    for (const t of ["26/11: 4 usuarios", "27/11: 0 usuarios", "28/11: 7 usuarios", "29/11: 3 usuarios", "30/11: 0 usuarios", "01/12: 8 usuarios", "02/12: 5 usuarios"]) {
+      expect(u.getByText(t)).toBeInTheDocument();
+      expect(u.getByTitle(t)).toBeInTheDocument();
+    }
+    expect(u.queryByText("No hay usuarios activos en este período.")).not.toBeInTheDocument();
+  });
+
+  it("al pasar el cursor por una barra muestra el día y la cantidad", async () => {
+    render(<AdminPage />);
+    const usuarios = await screen.findByRole("region", { name: "Usuarios y activación" });
+    await userEvent.hover(within(usuarios).getByTitle("28/11: 7 usuarios"));
+    expect(within(usuarios).getAllByText("28/11: 7 usuarios").length).toBeGreaterThan(1);
+  });
+
+  it("con 90 días muestra todas las barras pero pocas etiquetas en el eje", async () => {
+    const dias = Array.from({ length: 90 }, (_, i) => ({ date: new Date(Date.UTC(2026, 8, 4 + i)).toISOString().slice(0, 10), count: i % 3 }));
+    getMetrics.mockResolvedValue({ ...METRICAS, range: "90d", users: { ...METRICAS.users, dailyActiveUsers: dias } });
+    render(<AdminPage />);
+    const usuarios = await screen.findByRole("region", { name: "Usuarios y activación" });
+    expect(within(usuarios).getAllByRole("listitem")).toHaveLength(90);
+    expect(usuarios.querySelectorAll('[aria-hidden="true"] > span.absolute')).toHaveLength(5);
+  });
+
+  it.each([
+    ["lista vacía", { dailyActiveUsers: [] }],
+    ["todos en 0", { dailyActiveUsers: [{ date: "2026-12-01", count: 0 }, { date: "2026-12-02", count: 0 }] }],
+    ["campo ausente", {}],
+    ["null", { dailyActiveUsers: null }],
+  ])("sin actividad (%s) muestra el estado vacío", async (_n, users) => {
+    getMetrics.mockResolvedValue({ ...METRICAS, users });
+    render(<AdminPage />);
+    const usuarios = await screen.findByRole("region", { name: "Usuarios y activación" });
+    expect(within(usuarios).getByText("No hay usuarios activos en este período.")).toBeInTheDocument();
+    expect(within(usuarios).queryAllByRole("listitem")).toHaveLength(0);
+  });
+
+  it("con users en null no rompe y muestra el estado vacío", async () => {
+    getMetrics.mockResolvedValue({ ...METRICAS, users: null });
+    render(<AdminPage />);
+    const usuarios = await screen.findByRole("region", { name: "Usuarios y activación" });
+    expect(within(usuarios).getByText("No hay usuarios activos en este período.")).toBeInTheDocument();
+  });
+});
+
 describe("selector de período", () => {
   it("es un grupo de radios con 30 días elegido", async () => {
     render(<AdminPage />);
