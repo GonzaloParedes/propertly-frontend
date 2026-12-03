@@ -436,7 +436,7 @@ export default function RegistroPage() {
                   Complete sus datos para comenzar.
                 </p>
 
-                <form onSubmit={handleSubmit}>
+                <form method="post" onSubmit={handleSubmit}>
                   {/* Nombre + Apellido */}
                   <div className="mb-4 grid grid-cols-2 gap-3">
                     <div className="flex flex-col gap-1.5">

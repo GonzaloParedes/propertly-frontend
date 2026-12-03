@@ -161,7 +161,7 @@ function RestablecerContrasenaForm() {
         Ingrese y confirme su nueva contraseña.
       </p>
 
-      <form onSubmit={handleSubmit}>
+      <form method="post" onSubmit={handleSubmit}>
         <div className="mb-4 flex flex-col gap-1.5">
           <label htmlFor="rp-pass" className="font-bold">
             Nueva contraseña

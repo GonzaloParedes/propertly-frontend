@@ -21,6 +21,10 @@ async function fillAndSubmit(email = "maria@ejemplo.com") {
 // --- Renderizado ---
 
 describe("renderizado", () => {
+  it("el formulario usa method=post para no filtrar datos en la URL sin JS", () => {
+    const { container } = render(<OlvidarContrasenaPage />);
+    expect(container.querySelector("form")).toHaveAttribute("method", "post");
+  });
   it("muestra el campo de correo y el botón de envío", () => {
     render(<OlvidarContrasenaPage />);
     expect(screen.getByLabelText("Correo electrónico")).toBeInTheDocument();

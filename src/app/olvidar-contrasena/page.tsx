@@ -160,7 +160,7 @@ export default function OlvidarContrasenaPage() {
                   contraseña.
                 </p>
 
-                <form onSubmit={handleSubmit}>
+                <form method="post" onSubmit={handleSubmit}>
                   <div className="mb-4 flex flex-col gap-1.5">
                     <label htmlFor="fp-mail" className="font-bold">
                       Correo electrónico
