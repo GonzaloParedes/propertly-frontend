@@ -40,9 +40,13 @@ export function usePaymentEvents(opciones: Opciones) {
   });
 
   const { ruta } = opciones;
+  // Tracks connection count within this effect's lifetime; first connect skips the reload
+  // because data was just fetched. Reconnects need it: missed events are not replayed.
+  const conexiones = useRef(0);
 
   useEffect(() => {
     if (!ruta || typeof EventSource === "undefined") return;
+    conexiones.current = 0;
     let montado = true;
     let fuente: EventSource | null = null;
 
@@ -51,7 +55,10 @@ export function usePaymentEvents(opciones: Opciones) {
       const nueva = new EventSource(apiUrl(ruta), { withCredentials: true });
       fuente = nueva;
 
-      nueva.addEventListener("connected", () => ultimas.current.onConectada());
+      nueva.addEventListener("connected", () => {
+        conexiones.current += 1;
+        if (conexiones.current > 1) ultimas.current.onConectada();
+      });
       nueva.addEventListener("payment-updated", (mensaje) => {
         try {
           ultimas.current.onPagoActualizado(JSON.parse((mensaje as MessageEvent<string>).data) as EventoDePago);

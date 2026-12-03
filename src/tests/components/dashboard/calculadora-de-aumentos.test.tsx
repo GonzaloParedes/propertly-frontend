@@ -15,6 +15,12 @@ vi.mock("@/lib/backend-client", () => ({
 import { AlquiaBackendClient } from "@/lib/backend-client";
 const mockRentIncrease = vi.mocked(AlquiaBackendClient.tools.rentIncrease);
 
+vi.mock("@/lib/analytics", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/analytics")>()),
+  track: vi.fn(),
+}));
+import { track } from "@/lib/analytics";
+
 const RESULTADO: RentIncreaseResponse = {
   index: "ICL",
   amount: 500000,
@@ -132,5 +138,29 @@ describe("Herramientas", () => {
     fireEvent.click(screen.getByRole("button", { name: /Calculadora de aumentos/ }));
     fireEvent(window, new Event(NAV_RESET_EVENT));
     expect(screen.getByRole("heading", { name: "Herramientas" })).toBeInTheDocument();
+  });
+});
+
+describe("analítica (ALQ-249)", () => {
+  beforeEach(() => vi.mocked(track).mockClear());
+
+  it("registra tool_used una vez por cálculo exitoso, sin el monto", async () => {
+    mockRentIncrease.mockResolvedValue(RESULTADO);
+    render(<CalculadoraDeAumentos />);
+    ingresarMonto("500000");
+    calcular();
+    await screen.findByText("$ 530.600,00");
+    expect(track).toHaveBeenCalledTimes(1);
+    expect(track).toHaveBeenCalledWith("tool_used", { tool: "calculadora" });
+  });
+
+  it("no registra nada al tipear ni cuando el cálculo falla", async () => {
+    mockRentIncrease.mockRejectedValue(new ApiError(500, "boom"));
+    render(<CalculadoraDeAumentos />);
+    ingresarMonto("500000");
+    expect(track).not.toHaveBeenCalled();
+    calcular();
+    await screen.findByRole("alert");
+    expect(track).not.toHaveBeenCalled();
   });
 });

@@ -30,3 +30,10 @@ issues a separate status update for this.
 a file the `file` part is omitted (never an empty `File`) and the payment is created CONFIRMED with
 `hasReceipt: false`; `GET /payments/{id}/receipt` then 404s, so the UI must not offer "Comprobante" for it
 (the generated `receipt-pdf` still works). `tenantPortal.createPayment` still requires the file.
+
+`AlquiaBackendClient.admin.getMetrics(range)` (`GET /admin/metrics?range=7d|30d|90d|all`, **sin
+prefijo `/api`**) alimenta el tablero interno `/admin` (ALQ-250). Es sólo lectura y no está enlazado
+desde ninguna navegación: se entra por URL directa. Responde 401 sin sesión, 403
+(`urn:alquia:error:access-denied`) si el usuario no está en la allowlist de founders y 400 si el
+`range` es inválido. Toda hoja de `AdminMetricsResponse` puede venir `null` o ausente: el formato y
+la derivación viven en `admin-metricas.ts` y muestran «—».

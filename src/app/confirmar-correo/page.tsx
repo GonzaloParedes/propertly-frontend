@@ -10,6 +10,7 @@ import { AlquiaBackendClient } from "@/lib/backend-client";
 import { copyDeError, FALLBACK } from "@/lib/error-codes";
 import { Spinner } from "@/components/ui/Spinner";
 import { ErrorAlert } from "@/components/ui/ErrorAlert";
+import { track } from "@/lib/analytics";
 
 const BENEFITS = [
   "Confirme su correo para activar su cuenta",
@@ -132,7 +133,10 @@ function ConfirmarCorreoContent() {
 
     AlquiaBackendClient.auth
       .confirmEmail({ token })
-      .then(() => setStatus("success"))
+      .then(() => {
+        track("email_verified");
+        setStatus("success");
+      })
       .catch((err) => {
         setErrorMessage(
           err instanceof ApiError

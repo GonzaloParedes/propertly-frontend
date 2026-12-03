@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { Cargando } from "@/components/ui/Spinner";
+import { track } from "@/lib/analytics";
 import { RUTA_DE_PAGO, RUTA_DEL_PLAN, SuscripcionApi, avisarCambioDeSuscripcion, nombreDelPlan, type Suscripcion } from "@/lib/suscripcion";
 
 /** Mercado Pago confirma por su cuenta: se vuelve a leer cada tanto antes de rendirse. */
@@ -41,7 +42,10 @@ export default function RetornoDePago() {
         if (!vigente) return;
         const listo = resolver(suscripcion);
         if (listo) {
-          if (listo.fase === "activo") avisarCambioDeSuscripcion(suscripcion);
+          if (listo.fase === "activo") {
+            avisarCambioDeSuscripcion(suscripcion);
+            track("subscription_activated", { plan: suscripcion.plan, billing_period: suscripcion.billingPeriod });
+          }
           return setEstado(listo);
         }
         if (vez >= LECTURAS_MAXIMAS) return setEstado({ fase: "esperando" });

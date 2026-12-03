@@ -41,17 +41,17 @@ const MONEDAS: ReadonlyArray<readonly [Currency, string]> = [
 ];
 
 type Props =
-  | { propertyId: number; estimar?: never; faltante?: never; lead?: string }
+  | { propertyId: number; estimar?: never; faltante?: never; lead?: string; onEstimado?: () => void }
   /**
    * Para una propiedad que no está cargada (Herramientas): `estimar` hace el pedido y
    * `faltante`, si viene, explica qué dato falta y deshabilita el botón.
    */
-  | { propertyId?: never; estimar: (moneda: Currency) => Promise<RentEstimate>; faltante?: string | null; lead?: string };
+  | { propertyId?: never; estimar: (moneda: Currency) => Promise<RentEstimate>; faltante?: string | null; lead?: string; onEstimado?: () => void };
 
 const LEAD =
   "Estimá a cuánto alquilar esta propiedad según el mercado. Útil al terminar un contrato, para fijar el nuevo alquiler.";
 
-export default function RentEstimateCard({ propertyId, estimar: estimarCon, faltante = null, lead = LEAD }: Readonly<Props>) {
+export default function RentEstimateCard({ propertyId, estimar: estimarCon, faltante = null, lead = LEAD, onEstimado }: Readonly<Props>) {
   const [estado, setEstado] = useState<Estado>("idle");
   const [moneda, setMoneda] = useState<Currency>("ARS");
   const [estimate, setEstimate] = useState<RentEstimate | null>(null);
@@ -88,6 +88,7 @@ export default function RentEstimateCard({ propertyId, estimar: estimarCon, falt
       if (!montado.current) return;
       setEstimate(data);
       setEstado("done");
+      onEstimado?.();
     } catch (e) {
       if (!montado.current) return;
       setError(copyDeError(e, { fallback: FALLBACK_MSG }));

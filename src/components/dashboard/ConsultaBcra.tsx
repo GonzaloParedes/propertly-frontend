@@ -9,6 +9,7 @@ import { AlquiaBackendClient } from "@/lib/backend-client";
 import type { CreditCheckResponse, TenantResponse } from "@/lib/backend-types";
 import { cuitValido, formatearCuit, soloDigitos } from "@/lib/cuit";
 import { copyDeError } from "@/lib/error-codes";
+import { track } from "@/lib/analytics";
 
 const FALLBACK = "No pudimos obtener la información del BCRA en este momento.";
 
@@ -65,6 +66,7 @@ export default function ConsultaBcra({ demo = false }: Readonly<{ demo?: boolean
     setError(null);
     try {
       setResultado(await AlquiaBackendClient.tools.creditCheck(cuit));
+      track("tool_used", { tool: "bcra" });
     } catch (e) {
       setResultado(null);
       setError(copyDeError(e, { fallback: FALLBACK }));

@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { usePathname } from "next/navigation";
 import { ApiError, onAuthExpired } from "@/lib/api";
 import { AlquiaBackendClient, type UserResponse } from "@/lib/backend-client";
+import { identifyUser, resetAnalytics } from "@/lib/analytics";
 
 /**
  * La sesión guarda el usuario entero, no sólo el correo. Son dos razones:
@@ -50,6 +51,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Descarta resultados de una verificación de sesión que quedó pendiente
   // si mientras tanto login()/logout() ya resolvieron un estado más nuevo.
   const authRequestId = useRef(0);
+
+  // Analítica: sólo el id interno (sin correo ni nombre). identifyUser no repite el mismo id y
+  // resetAnalytics sólo actúa si había alguien identificado (logout o sesión vencida).
+  const userId = user?.id ?? null;
+  useEffect(() => {
+    if (userId === null) resetAnalytics();
+    else identifyUser(userId);
+  }, [userId]);
 
   useEffect(() => onAuthExpired(() => {
     authRequestId.current++;

@@ -33,6 +33,12 @@ const mockCuota = vi.mocked(AlquiaBackendClient.contractImports.quota);
 const mockBorradores = vi.mocked(AlquiaBackendClient.contractDrafts);
 const mockBorradoresDePropiedad = vi.mocked(AlquiaBackendClient.propertyDrafts);
 
+vi.mock("@/lib/analytics", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/analytics")>()),
+  track: vi.fn(),
+}));
+import { track } from "@/lib/analytics";
+
 /** Un borrador como lo devuelve el backend. */
 function borradorGuardado(cuerpo: { label: string; payload: Record<string, unknown> }, id = 5, version = 0) {
   return { id, version, ...cuerpo, createdAt: "2026-08-15T15:00:00Z", updatedAt: "2026-08-15T15:00:00Z", expiresAt: "2026-11-13T15:00:00Z", document: null };
@@ -479,6 +485,9 @@ describe("asistente de contrato", () => {
       })
     );
     expect(onComplete).toHaveBeenCalled();
+    // Una propiedad ya existente: el alta del contrato no crea otra.
+    expect(track).toHaveBeenCalledTimes(1);
+    expect(track).toHaveBeenCalledWith("contract_created");
   });
 
   // El backend rechaza que vengan los dos campos: INDEX exige incrementIndexName
@@ -638,6 +647,8 @@ describe("asistente de propiedad · tipo y guardado", () => {
     await userEvent.click(screen.getByRole("button", { name: "Guardar propiedad" }));
 
     await waitFor(() => expect(onComplete).toHaveBeenCalled());
+    expect(track).toHaveBeenCalledTimes(1);
+    expect(track).toHaveBeenCalledWith("property_created");
     expect(mockCrearPropiedad).toHaveBeenCalledWith({
       street: "Lavalle",
       number: "950",

@@ -11,6 +11,7 @@ import { cuitValido, formatearCuit, soloDigitos } from "@/lib/cuit";
 import { errorDeTelefono, soloDigitosTelefono, telefonoValido } from "@/lib/telefono";
 import { ErrorAlert } from "@/components/ui/ErrorAlert";
 import { trackMeta } from "@/lib/meta-pixel";
+import { track } from "@/lib/analytics";
 
 const BENEFITS = [
   "Configure sus propiedades en minutos",
@@ -308,6 +309,7 @@ export default function RegistroPage() {
         { retry: false }
       );
       trackMeta("CompleteRegistration");
+      track("user_registered");
       setSubmitted(true);
     } catch (err) {
       const porCampo = erroresDeCampoDeRegistro(err);
