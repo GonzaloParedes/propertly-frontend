@@ -617,7 +617,7 @@ describe("pagos en vivo", () => {
     expect(screen.queryByText(/Llegó un comprobante/)).not.toBeInTheDocument();
   });
 
-  it("al conectarse vuelve a cargar las cuotas", async () => {
+  it("la primera conexión no recarga las cuotas, pero una reconexión sí", async () => {
     mockInvoices.mockResolvedValue([cuota()]);
     mockContracts.mockResolvedValue([CONTRATO]);
     render(<OwnerWorkspace initialView="cobranzas" />);
@@ -625,7 +625,9 @@ describe("pagos en vivo", () => {
     await waitFor(() => expect(streamDelPropietario()).toBeDefined());
 
     streamDelPropietario()?.emitir("connected");
+    expect(mockInvoices).toHaveBeenCalledTimes(1);
 
+    streamDelPropietario()?.emitir("connected");
     await waitFor(() => expect(mockInvoices).toHaveBeenCalledTimes(2));
   });
 });

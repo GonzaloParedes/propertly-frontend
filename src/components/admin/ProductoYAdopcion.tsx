@@ -5,7 +5,6 @@ import { Dato, Datos, SeccionAdmin, Subtitulo } from "./DatosAdmin";
 
 export default function ProductoYAdopcion({ metricas }: Readonly<{ metricas: AdminMetricsResponse }>) {
   const { activation, adoption } = metricas;
-  const abl = adoption?.abl;
   const ia = adoption?.aiImports;
   const portal = adoption?.tenantPortal;
   return (
@@ -18,12 +17,6 @@ export default function ProductoYAdopcion({ metricas }: Readonly<{ metricas: Adm
         <Dato etiqueta="Contratos nuevos" valor={formatearNumero(activation?.contracts?.newInPeriod)} nota="En el período" />
         <Dato etiqueta="Facturas" valor={formatearNumero(activation?.invoicesInPeriod)} nota="En el período" />
         <Dato etiqueta="Pagos" valor={formatearNumero(activation?.paymentsInPeriod)} nota="En el período" />
-      </Datos>
-      <Subtitulo>ABL</Subtitulo>
-      <Datos>
-        <Dato etiqueta="Propiedades con períodos" valor={formatearNumero(abl?.propertiesWithPeriods)} />
-        <Dato etiqueta="Usuarios con períodos" valor={formatearNumero(abl?.usersWithPeriods)} />
-        <Dato etiqueta="Períodos actualizados" valor={formatearNumero(abl?.periodsUpdatedInPeriod)} nota="En el período" />
       </Datos>
       <Subtitulo>Lectura de contratos con IA</Subtitulo>
       <Datos>

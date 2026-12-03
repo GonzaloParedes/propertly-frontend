@@ -32,9 +32,12 @@ describe("usePaymentEvents", () => {
     expect(Falso.instancias).toHaveLength(0);
   });
 
-  it("al conectarse, pide recargar los datos", () => {
+  it("la primera conexión no recarga, pero una reconexión sí", () => {
     const o = opciones();
     renderHook(() => usePaymentEvents(o));
+
+    Falso.instancias[0].emitir("connected");
+    expect(o.onConectada).not.toHaveBeenCalled();
 
     Falso.instancias[0].emitir("connected");
     expect(o.onConectada).toHaveBeenCalledTimes(1);

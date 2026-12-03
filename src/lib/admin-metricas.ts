@@ -114,3 +114,24 @@ export function suscripcionesProUltra(byPlan: NonNullable<AdminMetricsResponse["
 export function esRango(valor: string): valor is AdminMetricsRange {
   return RANGOS.some((r) => r.valor === valor);
 }
+
+/** «2026-11-26» => «26/11». Parte el texto en vez de crear un `Date`, que lo leería en UTC y podría correr el día. */
+export function formatearDiaMes(fecha: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(fecha);
+  return m ? `${m[3]}/${m[2]}` : fecha;
+}
+
+/**
+ * Índices de las etiquetas del eje X que se muestran: hasta `maximo`, repartidos parejo e incluyendo el
+ * primero y el último. Con más de 4 datos nunca quedan dos índices adyacentes (en pantallas angostas se
+ * pisarían): si con `maximo` etiquetas quedarían pegadas, se usan menos (p. ej. 7 datos → 0, 2, 4, 6).
+ */
+export function indicesDeEtiquetas(cantidad: number, maximo: number): number[] {
+  if (cantidad <= 0) return [];
+  if (cantidad <= Math.min(4, maximo)) return Array.from({ length: cantidad }, (_, i) => i);
+  for (let etiquetas = Math.min(Math.max(maximo, 2), cantidad); etiquetas > 2; etiquetas--) {
+    const indices = Array.from({ length: etiquetas }, (_, i) => Math.round((i * (cantidad - 1)) / (etiquetas - 1)));
+    if (indices.every((x, i) => i === 0 || x - indices[i - 1] >= 2)) return indices;
+  }
+  return [0, cantidad - 1];
+}
