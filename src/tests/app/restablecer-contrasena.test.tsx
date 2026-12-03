@@ -44,6 +44,11 @@ describe("sin token en la URL", () => {
 // --- Con token válido ---
 
 describe("con token válido", () => {
+  it("el formulario usa method=post para no filtrar datos en la URL sin JS", () => {
+    const { container } = render(<RestablecerContrasenaPage />);
+    expect(container.querySelector("form")).toHaveAttribute("method", "post");
+  });
+
   beforeEach(() => {
     searchParams = new URLSearchParams("token=abc123");
   });
