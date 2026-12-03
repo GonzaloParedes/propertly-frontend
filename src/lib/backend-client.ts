@@ -307,12 +307,12 @@ export const AlquiaBackendClient = {
     // pasar por su `invoiceId`, que además es obligatorio.
     list: (invoiceId: number): Promise<PaymentResponse[]> =>
       apiGet<PaymentResponse[]>(`/payments?invoiceId=${invoiceId}`),
-    // El comprobante es obligatorio al crear el pago: no hay un paso aparte de
-    // "adjuntar". El que carga el propietario nace CONFIRMED; el del inquilino,
-    // AWAITING_CONFIRMATION.
-    create: (invoiceId: number, file: File): Promise<PaymentResponse> => {
+    // Acá el comprobante es opcional (el propietario puede registrar el pago sin
+    // archivo): sin `file` no se manda la parte, nunca un File vacío. Nace
+    // CONFIRMED. El del inquilino (`tenantPortal.createPayment`) sigue exigiéndolo.
+    create: (invoiceId: number, file?: File | null): Promise<PaymentResponse> => {
       const form = new FormData();
-      form.append("file", file);
+      if (file) form.append("file", file);
       return apiPostForm<PaymentResponse>(`/payments?invoiceId=${invoiceId}`, form);
     },
     getReceipt: (id: number, options?: { download?: boolean }): Promise<Blob> =>

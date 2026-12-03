@@ -26,6 +26,11 @@ are optional and absent when no file/receipt is attached. Attaching a receipt to
 payment also flips its `status` to `PAID` as part of that same backend call — the frontend never
 issues a separate status update for this.
 
+`payments.create(invoiceId, file?)` (owner, `POST /payments`) takes an **optional** receipt (ALQ-251): without
+a file the `file` part is omitted (never an empty `File`) and the payment is created CONFIRMED with
+`hasReceipt: false`; `GET /payments/{id}/receipt` then 404s, so the UI must not offer "Comprobante" for it
+(the generated `receipt-pdf` still works). `tenantPortal.createPayment` still requires the file.
+
 `AlquiaBackendClient.admin.getMetrics(range)` (`GET /admin/metrics?range=7d|30d|90d|all`, **sin
 prefijo `/api`**) alimenta el tablero interno `/admin` (ALQ-250). Es sólo lectura y no está enlazado
 desde ninguna navegación: se entra por URL directa. Responde 401 sin sesión, 403

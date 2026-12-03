@@ -239,15 +239,35 @@ describe("acciones", () => {
     expect(screen.getByRole("button", { name: /Comprobante/ })).toBeInTheDocument();
   });
 
-  it("registrar un pago no se habilita hasta que hay comprobante", async () => {
+  it("una cuota pagada sin comprobante muestra la etiqueta y no un botón que da 404", async () => {
+    conCuotas([cuota({ status: "PAID", payments: [pago({ hasReceipt: false })] })]);
+    await screen.findByText("Av. Rivadavia 2340, 5.º A");
+
+    expect(screen.getByText("Registrado sin comprobante")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Comprobante/ })).not.toBeInTheDocument();
+  });
+
+  it("registrar un pago no exige comprobante: el campo es opcional", async () => {
     conCuotas([cuota()]);
     await userEvent.click(await screen.findByRole("button", { name: "Registrar pago" }));
 
-    const guardar = within(screen.getByRole("dialog")).getByRole("button", { name: "Registrar pago" });
-    expect(guardar).toBeDisabled();
+    const dialogo = within(screen.getByRole("dialog"));
+    expect(dialogo.getByText("(opcional)")).toBeInTheDocument();
+    const guardar = dialogo.getByRole("button", { name: "Registrar pago" });
+    expect(guardar).toBeEnabled();
+
+    mockCrearPago.mockResolvedValueOnce(pago({ hasReceipt: false }));
+    await userEvent.click(guardar);
+    await waitFor(() => expect(mockCrearPago).toHaveBeenCalledWith(1000, undefined));
+  });
+
+  it("registrar un pago con comprobante lo manda junto", async () => {
+    conCuotas([cuota()]);
+    await userEvent.click(await screen.findByRole("button", { name: "Registrar pago" }));
 
     const archivo = new File(["x"], "transferencia.pdf", { type: "application/pdf" });
-    await userEvent.upload(screen.getByLabelText("Comprobante del pago"), archivo);
+    await userEvent.upload(screen.getByLabelText("Comprobante del pago (opcional)"), archivo);
+    const guardar = within(screen.getByRole("dialog")).getByRole("button", { name: "Registrar pago" });
     expect(guardar).toBeEnabled();
 
     mockCrearPago.mockResolvedValueOnce(pago());
@@ -266,7 +286,7 @@ describe("acciones", () => {
     );
     await userEvent.click(await screen.findByRole("button", { name: "Registrar pago" }));
     await userEvent.upload(
-      screen.getByLabelText("Comprobante del pago"),
+      screen.getByLabelText("Comprobante del pago (opcional)"),
       new File(["x"], "t.pdf", { type: "application/pdf" })
     );
     await userEvent.click(
@@ -284,7 +304,7 @@ describe("acciones", () => {
     mockCrearPago.mockRejectedValueOnce(new ApiError(400, "English detail from backend", type));
     await userEvent.click(await screen.findByRole("button", { name: "Registrar pago" }));
     await userEvent.upload(
-      screen.getByLabelText("Comprobante del pago"),
+      screen.getByLabelText("Comprobante del pago (opcional)"),
       new File(["x"], "t.pdf", { type: "application/pdf" })
     );
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Registrar pago" }));
