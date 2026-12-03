@@ -308,6 +308,14 @@ describe("AlquiaBackendClient.payments", () => {
     expect((formData as FormData).get("file")).toBe(file);
   });
 
+  it("create sin archivo manda el FormData sin la parte file", async () => {
+    await AlquiaBackendClient.payments.create(7);
+    const [path, formData] = mockPostForm.mock.calls[0];
+    expect(path).toBe("/payments?invoiceId=7");
+    expect(formData).toBeInstanceOf(FormData);
+    expect((formData as FormData).has("file")).toBe(false);
+  });
+
   it("getReceipt pega a GET /payments/{id}/receipt", async () => {
     await AlquiaBackendClient.payments.getReceipt(7);
     expect(mockGetBlob).toHaveBeenCalledWith("/payments/7/receipt");

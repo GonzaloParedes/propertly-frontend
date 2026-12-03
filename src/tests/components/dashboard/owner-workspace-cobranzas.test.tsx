@@ -239,15 +239,36 @@ describe("acciones", () => {
     expect(screen.getByRole("button", { name: /Comprobante/ })).toBeInTheDocument();
   });
 
-  it("registrar un pago no se habilita hasta que hay comprobante", async () => {
+  it("una cuota pagada sin comprobante muestra la etiqueta y no un botón que da 404", async () => {
+    conCuotas([cuota({ status: "PAID", payments: [pago({ hasReceipt: false })] })]);
+    await screen.findByText("Av. Rivadavia 2340, 5.º A");
+
+    expect(screen.getByText("Registrado sin comprobante")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Comprobante/ })).not.toBeInTheDocument();
+    expect(within(fila(/Rivadavia/)).getByRole("button", { name: "Recibo" })).toBeInTheDocument();
+  });
+
+  it("registrar un pago no exige comprobante: el campo es opcional", async () => {
     conCuotas([cuota()]);
     await userEvent.click(await screen.findByRole("button", { name: "Registrar pago" }));
 
-    const guardar = within(screen.getByRole("dialog")).getByRole("button", { name: "Registrar pago" });
-    expect(guardar).toBeDisabled();
+    const dialogo = within(screen.getByRole("dialog"));
+    expect(dialogo.getByText("(opcional)")).toBeInTheDocument();
+    const guardar = dialogo.getByRole("button", { name: "Registrar pago" });
+    expect(guardar).toBeEnabled();
+
+    mockCrearPago.mockResolvedValueOnce(pago({ hasReceipt: false }));
+    await userEvent.click(guardar);
+    await waitFor(() => expect(mockCrearPago).toHaveBeenCalledWith(1000, undefined));
+  });
+
+  it("registrar un pago con comprobante lo manda junto", async () => {
+    conCuotas([cuota()]);
+    await userEvent.click(await screen.findByRole("button", { name: "Registrar pago" }));
 
     const archivo = new File(["x"], "transferencia.pdf", { type: "application/pdf" });
-    await userEvent.upload(screen.getByLabelText("Comprobante del pago"), archivo);
+    await userEvent.upload(screen.getByLabelText("Comprobante del pago (opcional)"), archivo);
+    const guardar = within(screen.getByRole("dialog")).getByRole("button", { name: "Registrar pago" });
     expect(guardar).toBeEnabled();
 
     mockCrearPago.mockResolvedValueOnce(pago());
@@ -266,7 +287,7 @@ describe("acciones", () => {
     );
     await userEvent.click(await screen.findByRole("button", { name: "Registrar pago" }));
     await userEvent.upload(
-      screen.getByLabelText("Comprobante del pago"),
+      screen.getByLabelText("Comprobante del pago (opcional)"),
       new File(["x"], "t.pdf", { type: "application/pdf" })
     );
     await userEvent.click(
@@ -284,7 +305,7 @@ describe("acciones", () => {
     mockCrearPago.mockRejectedValueOnce(new ApiError(400, "English detail from backend", type));
     await userEvent.click(await screen.findByRole("button", { name: "Registrar pago" }));
     await userEvent.upload(
-      screen.getByLabelText("Comprobante del pago"),
+      screen.getByLabelText("Comprobante del pago (opcional)"),
       new File(["x"], "t.pdf", { type: "application/pdf" })
     );
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Registrar pago" }));
@@ -675,11 +696,23 @@ describe("menú «⋯» de la fila", () => {
     expect(opciones(await abrirMenu())).toEqual(["Cambiar recargo"]);
   });
 
-  it("pagada con un pago confirmado: Liquidación y Recibo", async () => {
+  it("pagada con un pago confirmado: en el menú sólo Liquidación; Recibo va a la vista en la fila", async () => {
     conCuotas([cuota({ status: "PAID", payments: [pago({ origin: "LANDLORD", hasReceipt: true })] })]);
     await screen.findByText("Av. Rivadavia 2340, 5.º A");
 
-    expect(opciones(await abrirMenu())).toEqual(["Liquidación", "Recibo"]);
+    const filaCuota = within(fila(/Rivadavia/));
+    expect(filaCuota.getByRole("button", { name: "Recibo" })).toBeInTheDocument();
+    expect(filaCuota.getByRole("button", { name: /Comprobante/ })).toBeInTheDocument();
+    expect(opciones(await abrirMenu())).toEqual(["Liquidación"]);
+    expect(screen.queryByRole("menuitem", { name: "Recibo" })).not.toBeInTheDocument();
+  });
+
+  it("Recibo no se ofrece si el pago no está confirmado", async () => {
+    conCuotas([cuota({ status: "DUE", payments: [pago({ status: "AWAITING_CONFIRMATION" })] })]);
+    await screen.findByText("Av. Rivadavia 2340, 5.º A");
+
+    expect(screen.queryByRole("button", { name: "Recibo" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Recibo" })).not.toBeInTheDocument();
   });
 
   it("sin nada para ofrecer no hay botón «⋯», pero la fila no pierde el lugar", async () => {
@@ -1055,6 +1088,7 @@ describe("pagos del alta", () => {
 
     expect(filaCuota.getByText("Registrado al dar de alta · sin comprobante")).toBeInTheDocument();
     expect(filaCuota.queryByRole("button")).not.toBeInTheDocument();
+    expect(filaCuota.queryByRole("button", { name: "Recibo" })).not.toBeInTheDocument();
   });
 
   it("una cuota cobrada con comprobante sigue ofreciéndolo", async () => {

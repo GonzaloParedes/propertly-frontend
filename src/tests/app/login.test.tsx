@@ -24,6 +24,10 @@ beforeEach(() => {
 // --- Renderizado ---
 
 describe("renderizado", () => {
+  it("el formulario usa method=post para no filtrar datos en la URL sin JS", () => {
+    const { container } = render(<LoginPage />);
+    expect(container.querySelector("form")).toHaveAttribute("method", "post");
+  });
   it("muestra el input de correo con su label", () => {
     render(<LoginPage />);
     expect(screen.getByLabelText("Correo electrónico")).toBeInTheDocument();

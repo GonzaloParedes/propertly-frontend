@@ -136,9 +136,9 @@ function CuotaDetalle({ fila, perteneceACondicionesAnteriores, subiendo, viendoC
         {fila.pago.status === "AWAITING_CONFIRMATION" && <span className="tenant-pago-estado tenant-pago-estado--info">Comprobante esperando confirmación del propietario</span>}
         {fila.pago.status === "CONFIRMED" && <span className="tenant-pago-estado tenant-pago-estado--ok">Pago confirmado</span>}
         {fila.pago.status === "REJECTED" && <span className="tenant-pago-estado tenant-pago-estado--bad">El propietario rechazó este comprobante{fila.pago.rejectionReason && `: ${fila.pago.rejectionReason}`}</span>}
-        <button type="button" className="tenant-link-boton" disabled={viendoComprobante === fila.pago.id} onClick={() => void verComprobante(fila.pago!.id)}>
+        {fila.pago.hasReceipt !== false && <button type="button" className="tenant-link-boton" disabled={viendoComprobante === fila.pago.id} onClick={() => void verComprobante(fila.pago!.id)}>
           <Icon name="download" size={16} />{viendoComprobante === fila.pago.id ? <><Spinner />Abriendo…</> : "Ver comprobante"}
-        </button>
+        </button>}
         {fila.pago.status === "CONFIRMED" && <button type="button" className="tenant-link-boton" disabled={descargandoRecibo === fila.pago.id} onClick={() => void descargarRecibo(fila.pago!.id, fila.periodo)}>
           <Icon name="receipt" size={16} />{descargandoRecibo === fila.pago.id ? <><Spinner />Generando…</> : "Recibo"}
         </button>}

@@ -25,3 +25,8 @@ exist so far: `contracts.attachDocument`/`getDocument`/`removeDocument` (backed 
 are optional and absent when no file/receipt is attached. Attaching a receipt to a PENDING or DUE
 payment also flips its `status` to `PAID` as part of that same backend call — the frontend never
 issues a separate status update for this.
+
+`payments.create(invoiceId, file?)` (owner, `POST /payments`) takes an **optional** receipt (ALQ-251): without
+a file the `file` part is omitted (never an empty `File`) and the payment is created CONFIRMED with
+`hasReceipt: false`; `GET /payments/{id}/receipt` then 404s, so the UI must not offer "Comprobante" for it
+(the generated `receipt-pdf` still works). `tenantPortal.createPayment` still requires the file.

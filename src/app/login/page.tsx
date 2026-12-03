@@ -155,7 +155,7 @@ export default function LoginPage() {
               Escriba su correo y su contraseña.
             </p>
 
-            <form onSubmit={handleSubmit}>
+            <form method="post" onSubmit={handleSubmit}>
               <div className="mb-4 flex flex-col gap-1.5">
                 <label htmlFor="lg-mail" className="font-bold">
                   Correo electrónico

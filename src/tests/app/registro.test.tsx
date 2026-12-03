@@ -40,6 +40,10 @@ async function fillAndSubmit({
 // --- Renderizado ---
 
 describe("renderizado", () => {
+  it("el formulario usa method=post para no filtrar datos en la URL sin JS", () => {
+    const { container } = render(<RegistroPage />);
+    expect(container.querySelector("form")).toHaveAttribute("method", "post");
+  });
   it("muestra los 6 campos del formulario", () => {
     render(<RegistroPage />);
     expect(screen.getByLabelText("Nombre")).toBeInTheDocument();

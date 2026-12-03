@@ -49,6 +49,7 @@ import {
   buscarCobranzas,
   esPagoDelAlta,
   ETIQUETA_PAGO_DEL_ALTA,
+  ETIQUETA_PAGO_SIN_COMPROBANTE,
   filtrar,
   plazoDeCuota,
   resumenCobranzas,
@@ -1009,6 +1010,7 @@ function PrimaryCollectionAction({ item, isBusy, onReview, onConfirm, onViewRece
   if (item.accion === "comprobante") {
     // Un pago del alta no tiene archivo: en vez de un botón que no abre nada, dice de dónde sale.
     if (esPagoDelAlta(item.pagoConfirmado)) return <span className="owner-pago-alta"><Icon name="check" size={16} />{ETIQUETA_PAGO_DEL_ALTA}</span>;
+    if (item.pagoConfirmado?.hasReceipt === false) return <span className="owner-pago-alta"><Icon name="check" size={16} />{ETIQUETA_PAGO_SIN_COMPROBANTE}</span>;
     return <Button tone="secondary" small disabled={!item.pagoConfirmado} onClick={() => {
       return item.pagoConfirmado ? onViewReceipt(item.pagoConfirmado.id) : undefined;
     }}><Icon name="download" size={16} />Comprobante</Button>;
@@ -1017,7 +1019,7 @@ function PrimaryCollectionAction({ item, isBusy, onReview, onConfirm, onViewRece
 }
 
 /** Lo que va al menú «⋯»: lo que no es la acción principal de la cuota. */
-function menuActionsOf({ item, isBusy, canAdjust, onAdjust, onLateFee, onSettlement, onReceipt }: CollectionActionProps): AccionDelMenu[] {
+function menuActionsOf({ item, isBusy, canAdjust, onAdjust, onLateFee, onSettlement }: CollectionActionProps): AccionDelMenu[] {
   const actions: AccionDelMenu[] = [];
   if (item.accion === "confirmar") {
     actions.push({ clave: "ajustar", texto: "Ajustar importe", deshabilitada: isBusy || !canAdjust, alElegir: () => onAdjust(item) });
@@ -1027,7 +1029,6 @@ function menuActionsOf({ item, isBusy, canAdjust, onAdjust, onLateFee, onSettlem
   }
   if (puedeEmitirLiquidacionDeFila(item)) {
     actions.push({ clave: "liquidacion", texto: "Liquidación", alElegir: () => onSettlement(item) });
-    actions.push({ clave: "recibo", texto: "Recibo", alElegir: () => onReceipt(item) });
   }
   return actions;
 }
@@ -1035,6 +1036,7 @@ function menuActionsOf({ item, isBusy, canAdjust, onAdjust, onLateFee, onSettlem
 function CollectionAction(props: CollectionActionProps) {
   return <div className="owner-accion" data-accion={props.item.accion}>
     <PrimaryCollectionAction {...props} />
+    {puedeEmitirLiquidacionDeFila(props.item) && <Button tone="secondary" small onClick={() => props.onReceipt(props.item)}>Recibo</Button>}
     <MenuDeAcciones etiqueta={`Más acciones de ${props.item.direccion}`} acciones={menuActionsOf(props)} />
   </div>;
 }
@@ -2240,10 +2242,10 @@ function InvoiceConfirmationDialog({ row, error, isBusy, onClose, onConfirm }: R
   </div></Dialog>;
 }
 
-function PaymentRegistrationDialog({ row, file, error, isBusy, onClose, onFileChange, onRegister, onChangeLateFee }: Readonly<{ onChangeLateFee: (row: FilaCobranza) => void; row: FilaCobranza; file: File | null; error: string | null; isBusy: boolean; onClose: () => void; onFileChange: (file: File | null) => void; onRegister: (file: File) => void }>) {
+function PaymentRegistrationDialog({ row, file, error, isBusy, onClose, onFileChange, onRegister, onChangeLateFee }: Readonly<{ onChangeLateFee: (row: FilaCobranza) => void; row: FilaCobranza; file: File | null; error: string | null; isBusy: boolean; onClose: () => void; onFileChange: (file: File | null) => void; onRegister: (file: File | null) => void }>) {
   const buttonLabel = isBusy ? "Guardando…" : "Registrar pago";
-  const register = () => { if (file) onRegister(file); };
-  return <Dialog title="Registrar pago" onClose={onClose}><div className="owner-dialog__body"><p>{row.direccion} · cuota de {row.periodo} por <b>{row.monto}</b>.</p>{row.recargo?.monto && <p className="owner-dialog__hint">Incluye el recargo por atraso de <b>{row.recargo.monto}</b>, que queda saldado con este pago.{row.recargoEditable && <> <button type="button" className="owner-aviso__link" disabled={isBusy} onClick={() => onChangeLateFee(row)}>Cambiar</button></>}</p>}<PaymentReceiptUpload file={file} isBusy={isBusy} onFileChange={onFileChange} />{error && <p className="owner-list-note" role="alert">{error}</p>}<div className="owner-dialog__actions"><Button tone="secondary" onClick={onClose}>Cancelar</Button><Button busy={isBusy} disabled={!file} onClick={register}>{buttonLabel}</Button></div></div></Dialog>;
+  const register = () => onRegister(file);
+  return <Dialog title="Registrar pago" onClose={onClose}><div className="owner-dialog__body"><p>{row.direccion} · cuota de {row.periodo} por <b>{row.monto}</b>.</p>{row.recargo?.monto && <p className="owner-dialog__hint">Incluye el recargo por atraso de <b>{row.recargo.monto}</b>, que queda saldado con este pago.{row.recargoEditable && <> <button type="button" className="owner-aviso__link" disabled={isBusy} onClick={() => onChangeLateFee(row)}>Cambiar</button></>}</p>}<PaymentReceiptUpload file={file} isBusy={isBusy} onFileChange={onFileChange} />{error && <p className="owner-list-note" role="alert">{error}</p>}<div className="owner-dialog__actions"><Button tone="secondary" onClick={onClose}>Cancelar</Button><Button busy={isBusy} onClick={register}>{buttonLabel}</Button></div></div></Dialog>;
 }
 
 function TenantEditDialog({ tenant, error, isBusy, isValid, onClose, onChange, onSave }: Readonly<{ tenant: TenantFormValues; error: string | null; isBusy: boolean; isValid: boolean; onClose: () => void; onChange: (tenant: TenantFormValues) => void; onSave: () => void }>) {
@@ -2461,7 +2463,7 @@ type WorkspaceDialogActions = {
   closeLateFee: () => void;
   lateFeeChanged: (mensaje: string) => void;
   setPaymentFile: (file: File | null) => void;
-  registerPayment: (invoiceId: number, file: File) => void;
+  registerPayment: (invoiceId: number, file: File | null) => void;
   closeConditions: () => void;
   conditionsProgrammed: (month: string) => void;
 };
@@ -3382,7 +3384,7 @@ export default function OwnerWorkspace({ initialView, activeView, onNavigate, to
     closeLateFee: () => setRecargando(null),
     lateFeeChanged: (mensaje) => { setRecargando(null); setRefresco((n) => n + 1); toast.exito(mensaje); },
     setPaymentFile: setArchivo,
-    registerPayment: (invoiceId, file) => void accionDeCuota(() => AlquiaBackendClient.payments.create(invoiceId, file), () => { setARegistrar(null); setArchivo(null); }, `Pago registrado. La cuota de ${aRegistrar?.periodo} quedó pagada.`),
+    registerPayment: (invoiceId, file) => void accionDeCuota(() => AlquiaBackendClient.payments.create(invoiceId, file ?? undefined), () => { setARegistrar(null); setArchivo(null); }, `Pago registrado. La cuota de ${aRegistrar?.periodo} quedó pagada.`),
     closeConditions: () => setConditionsOpen(false),
     conditionsProgrammed: (month) => { setConditionsOpen(false); setRecargaContrato((n) => n + 1); toast.exito(`Cambio programado desde ${formatearPeriodo(month)}.`); },
   };
