@@ -191,6 +191,19 @@ describe("calendario anual", () => {
     expect(detalle.queryByText("Pago confirmado")).not.toBeInTheDocument();
   });
 
+  it("un pago que el propietario registró sin comprobante no ofrece verlo, pero sí el recibo", async () => {
+    mockCalendario.mockResolvedValueOnce(calendario([
+      cuota({ status: "PAID", canSubmitPayment: false, payments: [{ id: 8, invoiceId: 1000, status: "CONFIRMED", submittedByTenant: false, origin: "LANDLORD", hasReceipt: false }] }),
+    ]));
+    render(<TenantPortalPage />);
+    await abrirMes("Septiembre", 2026, "Pagada");
+
+    const detalle = within(screen.getByRole("region", { name: "Detalle de septiembre 2026" }));
+    expect(detalle.getByText("Pago confirmado")).toBeInTheDocument();
+    expect(detalle.queryByRole("button", { name: "Ver comprobante" })).not.toBeInTheDocument();
+    expect(detalle.getByRole("button", { name: "Recibo" })).toBeInTheDocument();
+  });
+
   it("distingue los meses anteriores al contrato de los meses sin cuota", async () => {
     mockCalendario.mockResolvedValueOnce(calendario([], [{ startDate: "2025-06-15", effectiveEndDate: "2025-12-31" }]));
     render(<TenantPortalPage />);
