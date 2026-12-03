@@ -245,6 +245,7 @@ describe("acciones", () => {
 
     expect(screen.getByText("Registrado sin comprobante")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Comprobante/ })).not.toBeInTheDocument();
+    expect(within(fila(/Rivadavia/)).getByRole("button", { name: "Recibo" })).toBeInTheDocument();
   });
 
   it("registrar un pago no exige comprobante: el campo es opcional", async () => {
@@ -695,11 +696,23 @@ describe("menú «⋯» de la fila", () => {
     expect(opciones(await abrirMenu())).toEqual(["Cambiar recargo"]);
   });
 
-  it("pagada con un pago confirmado: Liquidación y Recibo", async () => {
+  it("pagada con un pago confirmado: en el menú sólo Liquidación; Recibo va a la vista en la fila", async () => {
     conCuotas([cuota({ status: "PAID", payments: [pago({ origin: "LANDLORD", hasReceipt: true })] })]);
     await screen.findByText("Av. Rivadavia 2340, 5.º A");
 
-    expect(opciones(await abrirMenu())).toEqual(["Liquidación", "Recibo"]);
+    const filaCuota = within(fila(/Rivadavia/));
+    expect(filaCuota.getByRole("button", { name: "Recibo" })).toBeInTheDocument();
+    expect(filaCuota.getByRole("button", { name: /Comprobante/ })).toBeInTheDocument();
+    expect(opciones(await abrirMenu())).toEqual(["Liquidación"]);
+    expect(screen.queryByRole("menuitem", { name: "Recibo" })).not.toBeInTheDocument();
+  });
+
+  it("Recibo no se ofrece si el pago no está confirmado", async () => {
+    conCuotas([cuota({ status: "DUE", payments: [pago({ status: "AWAITING_CONFIRMATION" })] })]);
+    await screen.findByText("Av. Rivadavia 2340, 5.º A");
+
+    expect(screen.queryByRole("button", { name: "Recibo" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Recibo" })).not.toBeInTheDocument();
   });
 
   it("sin nada para ofrecer no hay botón «⋯», pero la fila no pierde el lugar", async () => {
@@ -1075,6 +1088,7 @@ describe("pagos del alta", () => {
 
     expect(filaCuota.getByText("Registrado al dar de alta · sin comprobante")).toBeInTheDocument();
     expect(filaCuota.queryByRole("button")).not.toBeInTheDocument();
+    expect(filaCuota.queryByRole("button", { name: "Recibo" })).not.toBeInTheDocument();
   });
 
   it("una cuota cobrada con comprobante sigue ofreciéndolo", async () => {
