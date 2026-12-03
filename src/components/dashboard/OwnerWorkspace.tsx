@@ -1019,7 +1019,7 @@ function PrimaryCollectionAction({ item, isBusy, onReview, onConfirm, onViewRece
 }
 
 /** Lo que va al menú «⋯»: lo que no es la acción principal de la cuota. */
-function menuActionsOf({ item, isBusy, canAdjust, onAdjust, onLateFee, onSettlement, onReceipt }: CollectionActionProps): AccionDelMenu[] {
+function menuActionsOf({ item, isBusy, canAdjust, onAdjust, onLateFee, onSettlement }: CollectionActionProps): AccionDelMenu[] {
   const actions: AccionDelMenu[] = [];
   if (item.accion === "confirmar") {
     actions.push({ clave: "ajustar", texto: "Ajustar importe", deshabilitada: isBusy || !canAdjust, alElegir: () => onAdjust(item) });
@@ -1029,7 +1029,6 @@ function menuActionsOf({ item, isBusy, canAdjust, onAdjust, onLateFee, onSettlem
   }
   if (puedeEmitirLiquidacionDeFila(item)) {
     actions.push({ clave: "liquidacion", texto: "Liquidación", alElegir: () => onSettlement(item) });
-    actions.push({ clave: "recibo", texto: "Recibo", alElegir: () => onReceipt(item) });
   }
   return actions;
 }
@@ -1037,6 +1036,7 @@ function menuActionsOf({ item, isBusy, canAdjust, onAdjust, onLateFee, onSettlem
 function CollectionAction(props: CollectionActionProps) {
   return <div className="owner-accion" data-accion={props.item.accion}>
     <PrimaryCollectionAction {...props} />
+    {puedeEmitirLiquidacionDeFila(props.item) && <Button tone="secondary" small onClick={() => props.onReceipt(props.item)}>Recibo</Button>}
     <MenuDeAcciones etiqueta={`Más acciones de ${props.item.direccion}`} acciones={menuActionsOf(props)} />
   </div>;
 }

@@ -77,6 +77,7 @@ describe("liquidación de un pago", () => {
 
     expect(screen.getByRole("button", { name: /Comprobante/ })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Liquidación/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Recibo" })).toBeInTheDocument();
     expect(within(await abrirMenu()).getByRole("menuitem", { name: /Liquidación/ })).toBeEnabled();
   });
 

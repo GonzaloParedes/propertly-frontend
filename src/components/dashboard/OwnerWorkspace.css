@@ -887,7 +887,7 @@
              botón a todo el ancho con el «⋯» al lado.
    ------------------------------------------------------------------ */
 .owner-table-wrap{container:cobranzas/inline-size}
-.owner-table{--w-vence:136px;--w-estado:188px;--w-monto:212px;--w-accion:248px;--cp:12px;--cl:24px;width:100%;table-layout:fixed;border-collapse:collapse}
+.owner-table{--w-vence:136px;--w-estado:188px;--w-monto:212px;--w-accion:328px;--cp:12px;--cl:24px;width:100%;table-layout:fixed;border-collapse:collapse}
 .owner-table th,.owner-table td{box-sizing:border-box;min-width:0;padding:var(--esp-14) var(--cp);text-align:left;vertical-align:middle}
 .owner-table th:first-child,.owner-table td:first-child{padding-left:24px}
 .owner-table th:last-child,.owner-table td:last-child{padding-right:var(--cl)}
@@ -967,13 +967,13 @@
 }
 
 @container cobranzas (max-width:1019px){
-  .owner-table{--w-vence:120px;--w-estado:176px;--w-monto:188px;--w-accion:216px;--cp:8px}
+  .owner-table{--w-vence:120px;--w-estado:176px;--w-monto:172px;--w-accion:292px;--cp:8px}
   .owner-largo{display:none}
   .owner-accion .owner-button{padding:0 var(--esp-12)}
 }
 
 @container cobranzas (max-width:899px){
-  .owner-table{--w-estado:176px;--w-monto:150px;--w-accion:208px;--cp:10px;--cl:16px}
+  .owner-table{--w-estado:176px;--w-monto:150px;--w-accion:296px;--cp:10px;--cl:16px}
   .owner-table [data-cell="vencimiento"]{display:none}
   .owner-table th{height:46px}
   .owner-table tbody tr{height:88px}
@@ -987,7 +987,7 @@
 
 /* Con 700-779 px la dirección y la fecha casi no tienen lugar: la píldora y el botón pierden su ícono (la palabra queda) y las columnas se achican. */
 @container cobranzas (max-width:779px){
-  .owner-table{--w-estado:156px;--w-monto:140px;--w-accion:188px}
+  .owner-table{--w-estado:156px;--w-monto:140px;--w-accion:256px}
   .owner-table .owner-status svg,.owner-accion .owner-button svg{display:none}
 }
 
@@ -1069,7 +1069,7 @@
 .owner-pdf-item .owner-pagos-transcurridos{margin-top:0}
 .owner-wizard:not(.owner-dialog) .owner-pdf-item .owner-pagos-transcurridos .owner-wizard-label{margin:0}
 .owner-pdf-item .owner-pagos-transcurridos .owner-wizard-help{margin:0}
-.owner-pago-alta{display:inline-flex;align-items:center;gap:var(--esp-6);color:var(--gris);font-size:14px;font-weight:600;white-space:normal}
+.owner-pago-alta{display:inline-flex;min-width:0;line-height:1.25;align-items:center;gap:var(--esp-6);color:var(--gris);font-size:14px;font-weight:600;white-space:normal}
 .owner-pago-alta svg{flex:none;color:var(--exito)}
 .owner-wizard-summary .owner-wizard-quiet{flex:none;margin:0 0 0 var(--esp-10)}
 .owner-wizard-alert>div p{margin:0}
