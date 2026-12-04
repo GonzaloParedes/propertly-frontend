@@ -1,6 +1,6 @@
 import {
-  describirPeriodo, formatearArs, formatearDinero, formatearInstante, formatearMes, formatearNumero,
-  formatearPromedio, formatearTasa, formatearUsd, suscripcionesProUltra,
+  describirPeriodo, formatearArs, formatearDiaMes, formatearDinero, formatearInstante, formatearMes, formatearNumero,
+  indicesDeEtiquetas, formatearPromedio, formatearTasa, formatearUsd, suscripcionesProUltra,
 } from "@/lib/admin-metricas";
 
 describe("formatos de las métricas", () => {
@@ -57,4 +57,33 @@ describe("formatos de las métricas", () => {
     expect(suscripcionesProUltra({ PRO: null, ULTRA: null })).toBeNull();
     expect(suscripcionesProUltra(undefined)).toBeNull();
   });
+
+  it("la fecha del gráfico es día/mes sin correr el día por zona horaria", () => {
+    expect(formatearDiaMes("2026-11-26")).toBe("26/11");
+    expect(formatearDiaMes("2026-01-01")).toBe("01/01");
+    expect(formatearDiaMes("basura")).toBe("basura");
+  });
+
+  it("las etiquetas del eje X son pocas, incluyen los extremos y no se repiten", () => {
+    expect(indicesDeEtiquetas(0, 5)).toEqual([]);
+    expect(indicesDeEtiquetas(3, 5)).toEqual([0, 1, 2]);
+    expect(indicesDeEtiquetas(4, 5)).toEqual([0, 1, 2, 3]);
+    expect(indicesDeEtiquetas(7, 5)).toEqual([0, 2, 4, 6]);
+    expect(indicesDeEtiquetas(30, 5)).toEqual([0, 7, 15, 22, 29]);
+    const todo = indicesDeEtiquetas(400, 5);
+    expect(todo[0]).toBe(0);
+    expect(todo.at(-1)).toBe(399);
+    expect(todo).toHaveLength(5);
+  });
+
+  it.each([5, 6, 7, 8, 9, 10, 30, 90, 365, 400])(
+    "con %i datos las etiquetas no son adyacentes, respetan el tope e incluyen los extremos",
+    (n) => {
+      const indices = indicesDeEtiquetas(n, 5);
+      expect(indices.length).toBeLessThanOrEqual(5);
+      expect(indices[0]).toBe(0);
+      expect(indices.at(-1)).toBe(n - 1);
+      indices.slice(1).forEach((x, i) => expect(x - indices[i]).toBeGreaterThanOrEqual(2));
+    },
+  );
 });

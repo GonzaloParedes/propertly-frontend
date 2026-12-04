@@ -430,6 +430,7 @@ describe("cambios de pagos en vivo", () => {
     await waitFor(() => expect(streamDelInquilino()).toBeDefined());
 
     streamDelInquilino()?.emitir("connected");
+    streamDelInquilino()?.emitir("connected"); // la reconexión dispara la recarga
 
     await waitFor(() => expect(mockCalendario).toHaveBeenCalledTimes(2));
     expect(await screen.findByText("Pídale a su propietario que le envíe un enlace nuevo para ingresar.")).toBeInTheDocument();

@@ -939,6 +939,8 @@ export interface AdminMetricsResponse {
     realEstateAgencies?: Metrica;
     activeInPeriod?: Metrica;
     businessActiveInPeriod?: Metrica;
+    /** Un punto por día (`YYYY-MM-DD`, hora de Buenos Aires), ascendente y con los días sin actividad en 0. Un backend viejo puede no mandarlo. */
+    dailyActiveUsers?: { date: string; count: number }[] | null;
   } | null;
   activation?: {
     usersWithProperty?: Metrica;
