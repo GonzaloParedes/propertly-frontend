@@ -203,12 +203,19 @@ export const AlquiaBackendClient = {
     ): Promise<ContractResponse> =>
       apiPost<ContractResponse>(`/contracts/${id}/schema-change`, body, { retry: false }),
     // Reemplaza el mes y las condiciones del cambio todavía programado (ALQ-221):
-    // devuelve el mismo sucesor, con el mismo id, aún en SCHEDULED.
+    // devuelve el mismo sucesor, con el mismo id, aún en SCHEDULED. `scheduledId` es
+    // el cambio que la pantalla está mostrando (ALQ-37): si otra pestaña lo cambió
+    // por otro, el backend lo rechaza en vez de pisar el nuevo.
     rescheduleSchemaChange: (
       id: number,
-      body: ScheduledSchemaChangeRequest
+      body: ScheduledSchemaChangeRequest,
+      scheduledId: number
     ): Promise<ContractResponse> =>
-      apiPut<ContractResponse>(`/contracts/${id}/schema-change`, body),
+      apiPut<ContractResponse>(`/contracts/${id}/schema-change${buildQuery({ scheduledId })}`, body),
+    // Descarta el cambio todavía programado (ALQ-37): el contrato queda como si
+    // nunca se lo hubiera programado. Responde 204.
+    discardScheduledSchemaChange: (id: number, scheduledId: number): Promise<void> =>
+      apiDelete(`/contracts/${id}/schema-change${buildQuery({ scheduledId })}`),
     attachDocument: (id: number, file: File): Promise<ContractResponse> => {
       const form = new FormData();
       form.append("file", file);

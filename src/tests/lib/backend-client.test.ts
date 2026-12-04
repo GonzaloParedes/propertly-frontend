@@ -428,15 +428,22 @@ describe("AlquiaBackendClient.contracts.scheduleSchemaChange", () => {
 });
 
 describe("AlquiaBackendClient.contracts.rescheduleSchemaChange", () => {
-  it("pega a PUT /contracts/{id}/schema-change", async () => {
+  it("pega a PUT /contracts/{id}/schema-change nombrando el cambio con scheduledId", async () => {
     const body = {
       effectiveFrom: "2026-11-01",
       rentBaseline: 800000,
       dueDay: 5,
       incrementMethod: "NONE" as const,
     };
-    await AlquiaBackendClient.contracts.rescheduleSchemaChange(4, body);
-    expect(mockPut).toHaveBeenCalledWith("/contracts/4/schema-change", body);
+    await AlquiaBackendClient.contracts.rescheduleSchemaChange(4, body, 9);
+    expect(mockPut).toHaveBeenCalledWith("/contracts/4/schema-change?scheduledId=9", body);
+  });
+});
+
+describe("AlquiaBackendClient.contracts.discardScheduledSchemaChange", () => {
+  it("pega a DELETE /contracts/{id}/schema-change nombrando el cambio con scheduledId", async () => {
+    await AlquiaBackendClient.contracts.discardScheduledSchemaChange(4, 9);
+    expect(mockDelete).toHaveBeenCalledWith("/contracts/4/schema-change?scheduledId=9");
   });
 });
 
