@@ -490,6 +490,14 @@ describe("asistente de contrato", () => {
     expect(track).toHaveBeenCalledWith("contract_created");
   });
 
+  it("en la actualización conserva sus descripciones cortas y no repite las ayudas de jerga (ALQ-273)", async () => {
+    await avanzarHasta(5, { porcentaje: "" });
+    expect(screen.getByText("Índice del BCRA")).toBeInTheDocument();
+    expect(screen.getByText("Inflación INDEC")).toBeInTheDocument();
+    expect(screen.queryByText(/Índice del BCRA que ajusta/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Índice de precios al consumidor/)).not.toBeInTheDocument();
+  });
+
   // El backend rechaza que vengan los dos campos: INDEX exige incrementIndexName
   // y prohíbe incrementValue.
   it("crea el contrato por ICL con el nombre del índice y sin incrementValue", async () => {

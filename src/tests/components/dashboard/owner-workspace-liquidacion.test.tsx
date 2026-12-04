@@ -153,3 +153,13 @@ describe("liquidación de un pago", () => {
     expect(mockDescargar).not.toHaveBeenCalled();
   });
 });
+
+describe("ayuda de Liquidación (ALQ-273)", () => {
+  it("al abrir el menú se ve la ayuda y el ítem sigue llamándose «Liquidación»", async () => {
+    conCuotas([cuota()]);
+    await screen.findByText("Av. Rivadavia 2340, 5.º A");
+    const menu = await abrirMenu();
+    expect(within(menu).getByText("Resumen de lo que cobraste y lo que te queda después de gastos y comisiones")).toBeVisible();
+    expect(within(menu).getByRole("menuitem", { name: "Liquidación" })).toHaveAccessibleDescription(/Resumen de lo que cobraste/);
+  });
+});

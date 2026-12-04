@@ -482,3 +482,27 @@ describe("cuotas sin confirmar", () => {
     expect(screen.queryByRole("heading", { name: "Cuotas sin confirmar" })).not.toBeInTheDocument();
   });
 });
+
+describe("ayudas de ICL e IPC (ALQ-273)", () => {
+  const ICL = "Índice del BCRA que ajusta los alquileres según inflación y salarios";
+  const IPC = "Índice de precios al consumidor (inflación) que publica el INDEC";
+
+  it("un contrato por ICL muestra cómo se actualiza y la ayuda de ICL, no la de IPC", async () => {
+    await abrir(contrato({ incrementMethod: "INDEX", incrementIndexName: "ICL", incrementFrequencyMonths: 6, incrementValue: undefined, nextIncrementDate: "2099-01-01", nextIncrementRent: 500000 }));
+    expect(screen.getByText("Ajusta por ICL cada 6 meses")).toBeVisible();
+    expect(screen.getByText(ICL)).toBeVisible();
+    expect(screen.queryByText(IPC)).not.toBeInTheDocument();
+  });
+
+  it("un contrato por IPC muestra la ayuda de IPC, no la de ICL", async () => {
+    await abrir(contrato({ incrementMethod: "INDEX", incrementIndexName: "IPC", incrementFrequencyMonths: 3, incrementValue: undefined }));
+    expect(screen.getByText(IPC)).toBeVisible();
+    expect(screen.queryByText(ICL)).not.toBeInTheDocument();
+  });
+
+  it("porcentaje fijo y sin ajuste no muestran ayuda de índice", async () => {
+    await abrir(contrato());
+    expect(screen.queryByText(ICL)).not.toBeInTheDocument();
+    expect(screen.queryByText(IPC)).not.toBeInTheDocument();
+  });
+});

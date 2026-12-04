@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Counter from "@/components/ui/Counter";
+import { AyudaJerga } from "@/components/ui/AyudaJerga";
 import { Spinner } from "@/components/ui/Spinner";
 import { AlquiaBackendClient } from "@/lib/backend-client";
 import { ApiError, AuthExpiredError } from "@/lib/api";
@@ -181,6 +182,7 @@ export default function CambioCondicionesForm({
             onClick={() => cambiar({ metodo: valor })}>{texto}</button>
         ))}
       </div>
+      {(c.metodo === "ICL" || c.metodo === "IPC") && <AyudaJerga termino={c.metodo} />}
       {c.metodo === "FIXED_PERCENTAGE" && <>
         <label className="owner-wizard-field owner-dialog-percent">
           <span>Porcentaje de aumento</span>
