@@ -1102,7 +1102,7 @@ de `docs/backend/pedido-de-cambios-api.md`.
 
 | Andando contra el backend | Todavía con datos de ejemplo |
 |---|---|
-| **Todo el panel del propietario** (sus tres detalles, tres altas, el ajuste de cuotas y el cambio de condiciones a futuro) **y el portal del inquilino** | Cancelar o editar un cambio ya programado (el backend no lo ofrece) |
+| **Todo el panel del propietario** (sus tres detalles, tres altas, el ajuste de cuotas y el cambio de condiciones a futuro, con su edición y su cancelación) **y el portal del inquilino** | — |
 | **Herramientas** (ALQ-145): la calculadora de aumentos por ICL/IPC (`GET /tools/rent-increase`), la consulta de deudores del BCRA (`GET /tools/credit-check`) y el predictor de alquiler (`/properties/{id}/rent-estimate` o `POST /tools/rent-estimate`) | — |
 
 La calculadora (`CalculadoraDeAumentos`) no usa la sesión ni el workspace, para
@@ -1263,10 +1263,24 @@ Dos reglas que salieron de conectarlas, y que valen para las que faltan:
       el vigente lo apunta con `successorContractId`, así que **ese campo ya no
       significa «fue reemplazado»** salvo en un contrato `SUPERSEDED`. El detalle
       muestra el cambio programado y deja de ofrecer otro (el backend admite uno
-      solo). En su lugar ofrece **«Editar cambio programado»** (ALQ-221): el mismo
-      diálogo, precargado con el mes y las condiciones programadas, que guarda con
-      `PUT /contracts/{contractId}/schema-change` y reemplaza ese sucesor en el
-      lugar (mismo id, sigue `SCHEDULED`). Cancelarlo todavía no se puede. El
+      solo). Las acciones sobre ese cambio viven **dentro de su aviso** («Cambio
+      programado desde…»), no en el encabezado, porque son del cambio y no del
+      contrato: **«Editar»** (ALQ-221, movido ahí en ALQ-37) abre el mismo diálogo,
+      precargado con el mes y las condiciones programadas —el alquiler exacto,
+      centavos incluidos—, y guarda con
+      `PUT /contracts/{contractId}/schema-change?scheduledId=…`, que reemplaza ese
+      sucesor en el lugar (mismo id, sigue `SCHEDULED`); **«Cancelar cambio»** pide
+      confirmación («Volver» `quiet` / «Cancelar cambio» `danger`) y llama a
+      `DELETE /contracts/{contractId}/schema-change?scheduledId=…`. Las dos son
+      `secondary` y chicas (regla 7: acciones de aviso) y se ofrecen sólo mientras
+      el mes del cambio sea posterior al corriente (`programadoEditable`): desde el
+      día 1 de ese mes el backend ya no deja tocarlo y el aviso se muestra sin
+      acciones. El encabezado vuelve a ofrecer «Cambiar condiciones» sólo cuando no
+      hay cambio programado. Si el backend responde
+      `scheduled-schema-change-not-found` (otra pestaña lo canceló, o ya entró en
+      vigencia), el diálogo se cierra, el detalle se recarga y un aviso lo explica.
+      «Finalizar este contrato» avisa que el cambio programado también se descarta
+      (lo hace el backend, en la misma transacción). El
       `/invoices/{id}/schema-change` viejo no se usa. **Verificado en vivo el
       28/09/2026**: programar un cambio deja el contrato vigente `ACTIVE` con
       `successorContractId` apuntando al `SCHEDULED`, y un segundo intento sobre
