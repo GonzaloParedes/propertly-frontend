@@ -105,7 +105,7 @@ export default function Modal({ open, onClose, title, description, children }: M
             type="button"
             aria-label="Cerrar"
             onClick={onClose}
-            className="-mr-1 flex shrink-0 cursor-pointer items-center justify-center rounded-[10px] p-2 focus-visible:outline-[3px] focus-visible:outline-[var(--primary-soft)]"
+            className="owner-modal-close -mr-1 flex shrink-0 cursor-pointer items-center justify-center rounded-[10px] p-2 focus-visible:outline-[3px] focus-visible:outline-[var(--primary-soft)]"
             style={{ color: "var(--text-2)" }}
           >
             <X aria-hidden="true" className="size-5" />

@@ -33,6 +33,56 @@ const PORTFOLIO_ITEMS: readonly NavigationItem[] = [
 
 const SETTINGS_ITEM: NavigationItem = { label: "Configuración", href: "/dashboard/configuracion", view: "configuracion", icon: "settings" };
 
+/** Atajos del celular. «Cobros» es la etiqueta; la ruta sigue siendo Cobranzas. */
+const BARRA_INFERIOR: readonly NavigationItem[] = [
+  { label: "Inicio", href: "/dashboard", view: "inicio", icon: "home" },
+  { label: "Cobros", href: "/dashboard/cobranzas", view: "cobranzas", icon: "card" },
+  { label: "Contratos", href: "/dashboard/contratos", view: "contratos", icon: "file" },
+];
+
+function BarraInferior({
+  activa,
+  conDemo,
+  onIr,
+  menuAbierto,
+  onAbrirMenu,
+}: Readonly<{
+  activa: (item: NavigationItem) => boolean;
+  conDemo: boolean;
+  onIr: (view: WorkspaceView, event?: MouseEvent<HTMLAnchorElement>) => void;
+  menuAbierto: boolean;
+  onAbrirMenu: () => void;
+}>) {
+  const enLaBarra = BARRA_INFERIOR.some(activa);
+  return (
+    <nav className="owner-bottom-nav" aria-label="Navegación inferior">
+      {BARRA_INFERIOR.map((item) => {
+        const actual = activa(item);
+        const contenido = <><Icon name={item.icon} /><span>{item.label}</span></>;
+        const props = {
+          "aria-current": actual ? "page" as const : undefined,
+          className: "owner-bottom-nav__item",
+        };
+        if (conDemo) {
+          return <button key={item.view} type="button" {...props} onClick={() => onIr(item.view)}>{contenido}</button>;
+        }
+        return <Link key={item.view} href={item.href} {...props} onClick={(event) => onIr(item.view, event)}>{contenido}</Link>;
+      })}
+      <button
+        type="button"
+        className="owner-bottom-nav__item"
+        aria-haspopup="dialog"
+        aria-controls="owner-mobile-drawer"
+        aria-expanded={menuAbierto}
+        aria-current={enLaBarra ? undefined : "page"}
+        onClick={onAbrirMenu}
+      >
+        <Icon name="more" /><span>Más</span>
+      </button>
+    </nav>
+  );
+}
+
 const anclaDe: Partial<Record<WorkspaceView, string>> = {
   propiedades: "propiedad",
   inquilinos: "inquilino",
@@ -309,6 +359,17 @@ export default function DashboardNav({ activeView, tool, onNavigate, pendientesD
           </nav>
         </div>
       </dialog>
+      <BarraInferior
+        activa={(item) => isCurrent(item.href, item.view)}
+        conDemo={Boolean(onNavigate)}
+        onIr={(view, event) => {
+          // Inicio en la app real sigue el mismo camino que el logo: resetea y, en la demo, no navega de verdad.
+          if (event && view === "inicio") goHome(event);
+          else handleNavigation(view);
+        }}
+        menuAbierto={open}
+        onAbrirMenu={openDrawer}
+      />
     </>
   );
 }

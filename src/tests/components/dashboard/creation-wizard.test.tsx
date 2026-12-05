@@ -490,6 +490,14 @@ describe("asistente de contrato", () => {
     expect(track).toHaveBeenCalledWith("contract_created");
   });
 
+  it("en la actualización conserva sus descripciones cortas y no repite las ayudas de jerga (ALQ-273)", async () => {
+    await avanzarHasta(5, { porcentaje: "" });
+    expect(screen.getByText("Índice del BCRA")).toBeInTheDocument();
+    expect(screen.getByText("Inflación INDEC")).toBeInTheDocument();
+    expect(screen.queryByText(/Índice del BCRA que ajusta/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Índice de precios al consumidor/)).not.toBeInTheDocument();
+  });
+
   // El backend rechaza que vengan los dos campos: INDEX exige incrementIndexName
   // y prohíbe incrementValue.
   it("crea el contrato por ICL con el nombre del índice y sin incrementValue", async () => {
@@ -1057,7 +1065,7 @@ describe("asistente de contrato · borradores y un solo guardado", () => {
   });
 });
 
-// --- «¿Hasta qué mes le pagaron?» en un contrato que ya empezó ---
+// --- «¿Hasta qué mes te pagaron?» en un contrato que ya empezó ---
 
 describe("asistente de contrato · cuotas anteriores a hoy", () => {
   // 12:00 del 10/10/2026 en Buenos Aires.
@@ -1083,7 +1091,7 @@ describe("asistente de contrato · cuotas anteriores a hoy", () => {
     await seguir();
   }
 
-  const grupo = () => screen.getByRole("radiogroup", { name: "¿Hasta qué mes le pagaron?" });
+  const grupo = () => screen.getByRole("radiogroup", { name: "¿Hasta qué mes te pagaron?" });
   const crear = () => screen.getByRole("button", { name: "Crear contrato" });
 
   it("pregunta con cada mes transcurrido y «Ninguno todavía», sin nada elegido, y no deja crear", async () => {
@@ -1093,7 +1101,8 @@ describe("asistente de contrato · cuotas anteriores a hoy", () => {
     expect(opciones.map((o) => o.textContent)).toEqual(["junio 2026", "julio 2026", "agosto 2026", "septiembre 2026", "octubre 2026", "Ninguno todavía"]);
     expect(opciones.every((o) => o.getAttribute("aria-checked") === "false")).toBe(true);
     expect(crear()).toBeDisabled();
-    expect(screen.getByText("Elija una opción para poder seguir.")).toBeInTheDocument();
+    expect(screen.getByText("Tenés que elegir una opción para continuar.")).toBeInTheDocument();
+    expect(screen.queryByText(/Debe elegir|Puede dejar|Elija una opción/)).not.toBeInTheDocument();
   });
 
   it("al elegir agosto explica qué queda cobrado y qué queda como deuda, y manda paidThrough", async () => {
@@ -1102,9 +1111,12 @@ describe("asistente de contrato · cuotas anteriores a hoy", () => {
     await userEvent.click(within(grupo()).getByRole("radio", { name: "agosto 2026" }));
 
     expect(screen.getByText("Junio a agosto quedan como cobradas (sin comprobante).")).toBeInTheDocument();
-    expect(screen.getByText("Septiembre a octubre quedan como deuda: $ 900.000.")).toBeInTheDocument();
-    expect(screen.getByText("Su inquilino va a recibir el aviso de cuota vencida.")).toBeInTheDocument();
+    // Octubre vence hoy (10/10): todavía no es deuda.
+    expect(screen.getByText("Septiembre queda como deuda: $ 450.000.")).toBeInTheDocument();
+    expect(screen.getByText("Octubre vence hoy.")).toBeInTheDocument();
+    expect(screen.queryByText(/aviso de cuota vencida|va a recibir/)).not.toBeInTheDocument();
     expect(screen.queryByText(/recargo/i)).not.toBeInTheDocument();
+    expect(screen.queryByText("Tenés que elegir una opción para continuar.")).not.toBeInTheDocument();
 
     await userEvent.click(crear());
     await waitFor(() => expect(mockCrearContrato).toHaveBeenCalled());
@@ -1121,14 +1133,54 @@ describe("asistente de contrato · cuotas anteriores a hoy", () => {
     expect(mockCrearContrato.mock.calls[0][0].elapsed).toEqual({ paidThrough: "2026-10" });
   });
 
-  it("permite continuar sin responder cuando solo existe el mes actual", async () => {
+  it("con sólo el mes actual la respuesta también es obligatoria, y recién contestada se puede crear", async () => {
     mockCrearContrato.mockResolvedValueOnce({ id: 1 } as never);
     await irALaRevision("2026-10-01");
     expect(within(grupo()).getByRole("radio", { name: "octubre 2026" })).toBeInTheDocument();
+    expect(screen.getByText("Tenés que elegir una opción para continuar.")).toBeInTheDocument();
+    expect(crear()).toBeDisabled();
+
+    await userEvent.click(within(grupo()).getByRole("radio", { name: "Ninguno todavía" }));
     expect(crear()).toBeEnabled();
     await userEvent.click(crear());
     await waitFor(() => expect(mockCrearContrato).toHaveBeenCalled());
-    expect(mockCrearContrato.mock.calls[0][0].elapsed).toBeUndefined();
+    expect(mockCrearContrato.mock.calls[0][0].elapsed).toEqual({ paidThrough: null });
+  });
+
+  describe("en la revisión", () => {
+    const sumario = () => screen.getByText("Propiedad").closest(".owner-wizard-summary")!;
+    const pendientes = () => screen.getByText("Para crear el contrato falta completar:").closest("aside")!;
+
+    it("la pregunta es el primer bloque, arriba del resumen", async () => {
+      await irALaRevision("2026-10-01");
+      const pregunta = screen.getByRole("region", { name: "Cuotas cobradas" });
+      expect(pregunta.compareDocumentPosition(sumario()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(pregunta.compareDocumentPosition(pendientes()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it("sin responder, figura entre los pendientes y su acceso la enfoca", async () => {
+      await irALaRevision("2026-10-01");
+      const acceso = within(pendientes()).getByRole("button", { name: "¿Hasta qué mes te pagaron?" });
+      await userEvent.click(acceso);
+      expect(screen.getByRole("region", { name: "Cuotas cobradas" })).toHaveFocus();
+    });
+
+    it("al lado del botón deshabilitado está el motivo, enlazado con aria-describedby", async () => {
+      await irALaRevision("2026-10-01");
+      const motivo = screen.getByText("Para crear el contrato, contestá hasta qué mes te pagaron.");
+      expect(crear()).toBeDisabled();
+      expect(crear()).toHaveAttribute("aria-describedby", motivo.id);
+      expect(crear()).toHaveAccessibleDescription("Para crear el contrato, contestá hasta qué mes te pagaron.");
+    });
+
+    it("al contestar desaparecen el pendiente y el motivo, y el botón se habilita", async () => {
+      await irALaRevision("2026-10-01");
+      await userEvent.click(within(grupo()).getByRole("radio", { name: "octubre 2026" }));
+      expect(screen.queryByText("Para crear el contrato falta completar:")).not.toBeInTheDocument();
+      expect(screen.queryByText(/Para crear el contrato, /)).not.toBeInTheDocument();
+      expect(crear()).not.toHaveAttribute("aria-describedby");
+      expect(crear()).toBeEnabled();
+    });
   });
 
   it("«Ninguno todavía» se manda como paidThrough null", async () => {
@@ -1146,7 +1198,7 @@ describe("asistente de contrato · cuotas anteriores a hoy", () => {
     mockCrearContrato.mockResolvedValueOnce({ id: 1 } as never);
     await irALaRevision("2026-12-01");
 
-    expect(screen.queryByRole("radiogroup", { name: "¿Hasta qué mes le pagaron?" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("radiogroup", { name: "¿Hasta qué mes te pagaron?" })).not.toBeInTheDocument();
     await userEvent.click(crear());
     await waitFor(() => expect(mockCrearContrato).toHaveBeenCalled());
     expect(mockCrearContrato.mock.calls[0][0].elapsed).toBeUndefined();
@@ -1177,7 +1229,7 @@ describe("asistente de contrato · cuotas anteriores a hoy", () => {
     await userEvent.click(within(grupo()).getByRole("radio", { name: "agosto 2026" }));
     await userEvent.click(crear());
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Hay cuotas anteriores a hoy. Indique hasta qué mes le pagaron.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Hay cuotas anteriores a hoy. Indicá hasta qué mes te pagaron.");
     expect(within(grupo()).getAllByRole("radio").map((o) => o.textContent)).toEqual(["junio 2026", "julio 2026", "Ninguno todavía"]);
     expect(crear()).toBeDisabled();
     expect(onComplete).not.toHaveBeenCalled();
@@ -1435,7 +1487,7 @@ describe("asistente de contrato · otras condiciones", () => {
     });
   });
 
-  it("con punitorios y cuotas ya vencidas, avisa que el recargo corre desde hoy", async () => {
+  it("con punitorios y cuotas ya vencidas, dice desde qué día corre el recargo", async () => {
     vi.useRealTimers();
     fijarHoy("2026-10-10T15:00:00Z");
     renderContratoAMano();
@@ -1454,9 +1506,9 @@ describe("asistente de contrato · otras condiciones", () => {
     await userEvent.click(screen.getByRole("radio", { name: /Una multa única/ }));
     await userEvent.type(screen.getByLabelText("Monto del recargo"), "20000");
     await seguir();
-    await userEvent.click(within(screen.getByRole("radiogroup", { name: "¿Hasta qué mes le pagaron?" })).getByRole("radio", { name: "agosto 2026" }));
+    await userEvent.click(within(screen.getByRole("radiogroup", { name: "¿Hasta qué mes te pagaron?" })).getByRole("radio", { name: "agosto 2026" }));
 
-    expect(screen.getByText("El recargo por atraso empieza a correr desde hoy.")).toBeInTheDocument();
+    expect(screen.getByText("El recargo por atraso empieza a correr el 11/10.")).toBeInTheDocument();
   });
 });
 
@@ -2727,6 +2779,7 @@ describe("asistente de contrato · retomar un borrador", () => {
     const faltante = screen.getByText("Para crear el contrato falta completar:").closest("aside")!;
     expect(within(faltante).getByRole("button", { name: "Inquilino" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Crear contrato" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Crear contrato" })).toHaveAccessibleDescription("Para crear el contrato, completá lo que falta.");
 
     await userEvent.click(within(faltante).getByRole("button", { name: "Inquilino" }));
     expect(await screen.findByText(/El inquilino que había elegido ya no está disponible/)).toBeInTheDocument();
@@ -2744,7 +2797,7 @@ describe("asistente de contrato · retomar un borrador", () => {
     fijarHoy("2026-10-10T15:00:00Z");
     retomar({ paso: 7, inicio: "2026-08-01", pagadoHasta: "2026-01" });
 
-    expect(await screen.findByRole("radiogroup", { name: "¿Hasta qué mes le pagaron?" })).toBeInTheDocument();
+    expect(await screen.findByRole("radiogroup", { name: "¿Hasta qué mes te pagaron?" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Crear contrato" })).toBeDisabled();
   });
 

@@ -232,6 +232,41 @@ describe("acciones", () => {
     expect(await screen.findByText(/Importe confirmado/)).toBeInTheDocument();
   });
 
+  describe("el aviso al confirmar el importe sólo promete el mail si sale", () => {
+    async function confirmarImporte(contratos: ContractResponse[]) {
+      mockInvoices.mockResolvedValue([cuota({ confirmed: false })]);
+      mockContracts.mockResolvedValue(contratos);
+      mockConfirmarCuota.mockResolvedValueOnce(cuota({ confirmed: true }));
+      render(<OwnerWorkspace initialView="cobranzas" />);
+      await userEvent.click(await screen.findByRole("button", { name: "Confirmar importe" }));
+      await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Confirmar importe" }));
+      await waitFor(() => expect(mockConfirmarCuota).toHaveBeenCalledWith(1000));
+    }
+
+    it("con los avisos prendidos y el inquilino con correo, le avisa a «tu inquilino»", async () => {
+      await confirmarImporte([{ ...CONTRATO, tenantNotificationsEnabled: true }]);
+      expect(await screen.findByText("Importe confirmado. Le avisamos a tu inquilino que ya puede pagar.")).toBeInTheDocument();
+    });
+
+    it("con los avisos apagados, dice sólo «Importe confirmado.»", async () => {
+      await confirmarImporte([{ ...CONTRATO, tenantNotificationsEnabled: false }]);
+      expect(await screen.findByText("Importe confirmado.")).toBeInTheDocument();
+      expect(screen.queryByText(/Le avisamos/)).not.toBeInTheDocument();
+    });
+
+    it("sin correo del inquilino, dice sólo «Importe confirmado.»", async () => {
+      await confirmarImporte([{ ...CONTRATO, tenantNotificationsEnabled: true, tenant: { ...CONTRATO.tenant, email: null } }]);
+      expect(await screen.findByText("Importe confirmado.")).toBeInTheDocument();
+      expect(screen.queryByText(/Le avisamos/)).not.toBeInTheDocument();
+    });
+
+    it("si el contrato de la cuota no está cargado, dice sólo «Importe confirmado.»", async () => {
+      await confirmarImporte([]);
+      expect(await screen.findByText("Importe confirmado.")).toBeInTheDocument();
+      expect(screen.queryByText(/Le avisamos/)).not.toBeInTheDocument();
+    });
+  });
+
   it("una cuota pagada ofrece el comprobante", async () => {
     conCuotas([cuota({ status: "PAID", payments: [pago()] })]);
     await screen.findByText("Av. Rivadavia 2340, 5.º A");
@@ -682,7 +717,7 @@ describe("acción principal de cada fila", () => {
 describe("menú «⋯» de la fila", () => {
   const lateFee: LateFeeResponse = { method: "PERCENT_PER_DAY", value: 1.5, accruesFrom: "2026-08-11", asOf: "2026-08-14",
     daysLate: 3, amount: 6750, nextDayAmount: 9000, state: "ACCRUING", overridden: false };
-  const opciones = (menu: HTMLElement) => within(menu).getAllByRole("menuitem").map((o) => o.textContent);
+  const opciones = (menu: HTMLElement) => within(menu).getAllByRole("menuitem").map((o) => o.getAttribute("aria-label") ?? o.textContent);
 
   it("sin confirmar y con recargo: Ajustar importe y Cambiar recargo", async () => {
     conCuotas([cuota({ confirmed: false, amountDue: 485441, lateFee })]);
@@ -1099,5 +1134,26 @@ describe("pagos del alta", () => {
 
     expect(screen.getByRole("button", { name: /Comprobante/ })).toBeEnabled();
     expect(screen.queryByText(/Registrado al dar de alta/)).not.toBeInTheDocument();
+  });
+});
+
+describe("ayudas de jerga (ALQ-273)", () => {
+  it("el encabezado de Cobranzas explica el término sin sacar el resumen", async () => {
+    conCuotas([cuota()]);
+    await screen.findByText("Av. Rivadavia 2340, 5.º A");
+    expect(screen.getByRole("heading", { name: "Cobranzas" })).toBeInTheDocument();
+    expect(screen.getByText("Las cuotas que tenés que cobrar y las que ya cobraste")).toBeVisible();
+  });
+
+  it("«Importe sin confirmar» tiene su ayuda a la vista, una sola vez", async () => {
+    conCuotas([cuota({ confirmed: false }), cuota({ id: 1001, period: "2026-09-01", confirmed: false })]);
+    await screen.findAllByText("Av. Rivadavia 2340, 5.º A");
+    expect(screen.getAllByText("Calculamos el monto con el índice; revisalo y confirmalo antes de cobrar")).toHaveLength(1);
+  });
+
+  it("sin cuotas por confirmar no aparece la ayuda", async () => {
+    conCuotas([cuota()]);
+    await screen.findByText("Av. Rivadavia 2340, 5.º A");
+    expect(screen.queryByText(/Calculamos el monto con el índice/)).not.toBeInTheDocument();
   });
 });

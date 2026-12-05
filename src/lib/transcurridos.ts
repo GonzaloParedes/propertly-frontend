@@ -41,9 +41,19 @@ export function mesesElegibles({ inicioISO, plazoMeses, hoyISO }: Readonly<{
   return resultado;
 }
 
+/**
+ * Vencimiento de la cuota de un período. Espeja al backend (ALQ-263): la cuota del primer período del
+ * contrato nunca vence antes de que el contrato empiece, así que vence el día del vencimiento o el de
+ * inicio, lo que caiga después. Las demás cuotas vencen el día del vencimiento de su mes.
+ */
+export function vencimientoDe({ periodo, inicioISO, diaVencimiento }: Readonly<{ periodo: string; inicioISO: string; diaVencimiento: number }>): string {
+  const delDia = `${periodo}-${String(diaVencimiento).padStart(2, "0")}`;
+  return periodo === mes(inicioISO) && inicioISO > delDia ? inicioISO : delDia;
+}
+
 /** Historical periods require an explicit decision; the due date itself is excluded. */
 export function mesesTranscurridos(args: { inicioISO: string; plazoMeses: number; diaVencimiento: number; hoyISO: string }): string[] {
-  return mesesElegibles(args).filter((periodo) => `${periodo}-${String(args.diaVencimiento).padStart(2, "0")}` < args.hoyISO);
+  return mesesElegibles(args).filter((periodo) => vencimientoDe({ periodo, inicioISO: args.inicioISO, diaVencimiento: args.diaVencimiento }) < args.hoyISO);
 }
 
 /**
@@ -91,11 +101,33 @@ function fraseDeCobradas(cobradas: string[], hoyISO: string): string {
   return `${rango(cobradas, hoyISO)} ${verbo} (sin comprobante).`;
 }
 
-function frasesDeDeuda({ deuda, totalDeuda, tieneRecargo, hoyISO, moneda }: Readonly<{
+/** «5/12»: día y mes sin ceros a la izquierda, a partir de una fecha ISO. */
+function diaYMes(fechaISO: string): string {
+  const [, m, d] = fechaISO.split("-").map(Number);
+  return `${d}/${m}`;
+}
+
+/** «2026-12-04» + n días, en UTC para que el huso horario no corra la fecha. */
+function sumarDias(fechaISO: string, dias: number): string {
+  const [anio, m, d] = fechaISO.split("-").map(Number);
+  return new Date(Date.UTC(anio, m - 1, d + dias)).toISOString().slice(0, 10);
+}
+
+/**
+ * El recargo corre desde el día siguiente al más tardío entre el fin de la gracia de la cuota vencida
+ * más antigua y hoy (el día del alta): lo ya vencido al crear no genera recargo hacia atrás.
+ */
+function inicioDelRecargo({ primerVencimiento, diasDeGracia, hoyISO }: Readonly<{ primerVencimiento: string; diasDeGracia: number; hoyISO: string }>): string {
+  const finDeGracia = sumarDias(primerVencimiento, diasDeGracia);
+  return sumarDias(finDeGracia > hoyISO ? finDeGracia : hoyISO, 1);
+}
+
+function frasesDeDeuda({ deuda, totalDeuda, recargoDesde, hoyISO, moneda }: Readonly<{
   deuda: string[];
   totalDeuda: number | null;
   moneda?: Currency;
-  tieneRecargo: boolean;
+  /** Fecha ISO en que empieza a correr el recargo; null si no hay recargo que decir. */
+  recargoDesde: string | null;
   hoyISO: string;
 }>): string[] {
   if (deuda.length === 0) return ["No queda deuda."];
@@ -103,8 +135,7 @@ function frasesDeDeuda({ deuda, totalDeuda, tieneRecargo, hoyISO, moneda }: Read
   const detalle = totalDeuda === null ? "" : `: ${formatearMonto(totalDeuda, moneda)}`;
   return [
     `${rango(deuda, hoyISO)} ${verbo}${detalle}.`,
-    "Su inquilino va a recibir el aviso de cuota vencida.",
-    ...(tieneRecargo ? ["El recargo por atraso empieza a correr desde hoy."] : []),
+    ...(recargoDesde === null ? [] : [`El recargo por atraso empieza a correr el ${diaYMes(recargoDesde)}.`]),
   ];
 }
 
@@ -126,13 +157,15 @@ export interface Consecuencia {
  * por índice ni siquiera existe todavía) y decir un total sería inventarlo. Un contrato
  * sin ajuste (`frecuenciaMeses` null) no tiene aumentos: el total siempre se puede decir.
  */
-export function consecuenciaDe({ meses, respuesta, inicioISO, alquiler, frecuenciaMeses, tieneRecargo, hoyISO, diaVencimiento = 1, moneda }: Readonly<{
+export function consecuenciaDe({ meses, respuesta, inicioISO, alquiler, frecuenciaMeses, tieneRecargo, diasDeGracia = 0, hoyISO, diaVencimiento = 1, moneda }: Readonly<{
   meses: string[];
   respuesta: RespuestaPagadoHasta;
   inicioISO: string;
   alquiler: number;
   frecuenciaMeses: number | null;
   tieneRecargo: boolean;
+  /** Días de gracia de los punitorios; ausente = 0. */
+  diasDeGracia?: number;
   hoyISO: string;
   diaVencimiento?: number;
   /** La del alquiler. Ausente = ARS. */
@@ -142,13 +175,24 @@ export function consecuenciaDe({ meses, respuesta, inicioISO, alquiler, frecuenc
   const hasta = respuesta === NINGUNO ? null : respuesta;
   const cobradas = hasta === null ? [] : meses.filter((m) => m <= hasta);
   const impagas = meses.filter((m) => hasta === null || m > hasta);
-  const deuda = impagas.filter((m) => `${m}-${String(diaVencimiento).padStart(2, "0")}` <= hoyISO);
-  const pendientes = impagas.filter((m) => !deuda.includes(m));
+  const vence = (periodo: string) => vencimientoDe({ periodo, inicioISO, diaVencimiento });
+  // Sólo lo vencido antes de hoy es deuda; lo que vence hoy o después todavía no lo es.
+  const deuda = impagas.filter((m) => vence(m) < hoyISO);
+  const vencenHoy = impagas.filter((m) => vence(m) === hoyISO);
+  const pendientes = impagas.filter((m) => vence(m) > hoyISO);
 
   const antesDelAumento = frecuenciaMeses === null
     || deuda.every((m) => m < sumarMeses(mes(inicioISO), frecuenciaMeses));
   const totalDeuda = deuda.length > 0 && antesDelAumento && alquiler > 0 ? alquiler * deuda.length : null;
+  const recargoDesde = tieneRecargo && deuda.length > 0
+    ? inicioDelRecargo({ primerVencimiento: vence(deuda[0]), diasDeGracia, hoyISO })
+    : null;
 
-  const frases = [fraseDeCobradas(cobradas, hoyISO), ...frasesDeDeuda({ deuda, totalDeuda, tieneRecargo, hoyISO, moneda }), ...(pendientes.length ? [`${rango(pendientes, hoyISO)} ${pendientes.length === 1 ? "queda impaga y aún no venció" : "quedan impagas y aún no vencieron"}.`] : [])];
+  const frases = [
+    fraseDeCobradas(cobradas, hoyISO),
+    ...frasesDeDeuda({ deuda, totalDeuda, recargoDesde, hoyISO, moneda }),
+    ...(vencenHoy.length ? [`${rango(vencenHoy, hoyISO)} ${vencenHoy.length === 1 ? "vence" : "vencen"} hoy.`] : []),
+    ...(pendientes.length ? [`${rango(pendientes, hoyISO)} ${pendientes.length === 1 ? "queda impaga y aún no venció" : "quedan impagas y aún no vencieron"}.`] : []),
+  ];
   return { cobradas, deuda, totalDeuda, frases };
 }

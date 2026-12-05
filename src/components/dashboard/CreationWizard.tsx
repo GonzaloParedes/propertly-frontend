@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Trash2 } from "lucide-react";
 import { cuitValido, formatearCuit, soloDigitos } from "@/lib/cuit";
 import { errorDeTelefono, soloDigitosTelefono, telefonoValido } from "@/lib/telefono";
@@ -18,7 +18,7 @@ import { correoValido } from "@/lib/correo";
 import { nombreCompleto, nombreDeInquilino, nombreParaElPedido, type CamposDeNombre } from "@/lib/inquilino";
 import { CamposDeNombreDelInquilino } from "@/components/dashboard/CamposDeNombreDelInquilino";
 import { hoyEnArgentina } from "@/lib/formato";
-import { faltaResponder, mesesElegibles, mesesTranscurridos, paidThroughDe, periodosDelBackend, respuestaVigenteDe, type RespuestaPagadoHasta } from "@/lib/transcurridos";
+import { faltaResponder, mesesElegibles, paidThroughDe, periodosDelBackend, respuestaVigenteDe, type RespuestaPagadoHasta } from "@/lib/transcurridos";
 import PagosTranscurridos from "@/components/dashboard/PagosTranscurridos";
 import { formatearDireccion } from "@/lib/tenant-rows";
 import ContractFromPdf from "@/components/dashboard/ContractFromPdf";
@@ -313,7 +313,7 @@ function ContractIndexStep({ method, percentage, frequency, erroresBackend, onMe
   return <><h1>¿Cómo se actualiza el alquiler?</h1><p>Alquia aplica la actualización cuando corresponde. Usted no tiene que hacer nada.</p><div className="owner-wizard-options owner-wizard-options--grid owner-wizard-options--par" role="radiogroup"><Option selected={method === "FIXED_PERCENTAGE"} icon="trend" title="Un porcentaje" description="Sube un % fijo" onClick={() => onMethodChange("FIXED_PERCENTAGE")} /><Option selected={method === "ICL"} icon="trend" title="Según el ICL" description="Índice del BCRA" onClick={() => onMethodChange("ICL")} /><Option selected={method === "IPC"} icon="trend" title="Según el IPC" description="Inflación INDEC" onClick={() => onMethodChange("IPC")} /><Option selected={method === "NONE"} icon="minus" title="Sin ajuste" description="El monto queda fijo" onClick={() => onMethodChange("NONE")} /></div>{method === "FIXED_PERCENTAGE" && <label className="owner-wizard-field owner-wizard-field--amount"><span className="sr-only">Porcentaje de aumento</span><input inputMode="decimal" placeholder="Ej. 8" value={percentage} aria-label="Porcentaje de aumento" onChange={(event) => onPercentageChange(event.target.value.replace(/[^\d.]/g, ""))} /><span>% cada vez</span></label>}<Aviso texto={avisoDeCampo(erroresBackend, "contract", "incrementMethod", "incrementValue", "incrementIndexName")} />{method === "NONE" ? <small className="owner-wizard-help">Todas las cuotas van a tener el mismo monto durante todo el contrato.</small> : <><p className="owner-wizard-label">Cada cuánto se actualiza</p><div className="owner-wizard-chips">{[3, 4, 6, 12].map((months) => <button key={months} type="button" aria-pressed={frequency === months} onClick={() => onFrequencyChange(months)}>Cada {months} meses</button>)}</div><Aviso texto={avisoDeCampo(erroresBackend, "contract", "incrementFrequencyMonths")} /></>}{method === "FIXED_PERCENTAGE" && <small className="owner-wizard-help">Cada aumento se calcula sobre el alquiler vigente, no sobre el inicial.</small>}</>;
 }
 
-function ContractReviewStep({ lists, propiedad, inquilino, rent, dueDay, term, startDate, method, percentage, frequency, otras, pendientes, error, cantidadErrores, conflictSection, elapsedSection, pdfSection, avisarAlInquilino, tieneCorreoInquilino, onAvisarAlInquilino, onCambiar }: Readonly<{ lists: CargaDeListas; propiedad: SeleccionDeContrato; inquilino: SeleccionDeContrato; rent: string; dueDay: number; term: number; startDate: string; method: ContractMethod; percentage: string; frequency: number; otras: Condiciones; pendientes: number[]; error: string | null; cantidadErrores: number; conflictSection: React.ReactNode; elapsedSection: React.ReactNode; pdfSection: React.ReactNode; avisarAlInquilino: boolean; tieneCorreoInquilino: boolean; onAvisarAlInquilino: (value: boolean) => void; onCambiar: (paso: number) => void }>) {
+function ContractReviewStep({ lists, propiedad, inquilino, rent, dueDay, term, startDate, method, percentage, frequency, otras, pendientes, error, cantidadErrores, conflictSection, elapsedSection, faltaRespuesta, pdfSection, avisarAlInquilino, tieneCorreoInquilino, onAvisarAlInquilino, onCambiar, onIrALaPregunta }: Readonly<{ lists: CargaDeListas; propiedad: SeleccionDeContrato; inquilino: SeleccionDeContrato; rent: string; dueDay: number; term: number; startDate: string; method: ContractMethod; percentage: string; frequency: number; otras: Condiciones; pendientes: number[]; faltaRespuesta: boolean; error: string | null; cantidadErrores: number; conflictSection: React.ReactNode; elapsedSection: React.ReactNode; pdfSection: React.ReactNode; avisarAlInquilino: boolean; tieneCorreoInquilino: boolean; onAvisarAlInquilino: (value: boolean) => void; onCambiar: (paso: number) => void; onIrALaPregunta: () => void }>) {
   const loadedLists = typeof lists === "object" && lists !== null ? lists : null;
   const propertyName = propiedad.borradorElegido && propiedad.borrador !== null
     ? `Propiedad nueva: ${propiedad.borrador}`
@@ -326,16 +326,17 @@ function ContractReviewStep({ lists, propiedad, inquilino, rent, dueDay, term, s
     : method === "FIXED_PERCENTAGE" ? `${percentage} % cada ${frequency} meses` : `Según el ${method} · cada ${frequency} meses`;
   // Lo que falta no se muestra con valores a medias («$ por mes · vence el día 1»): se dice que falta.
   const valor = (paso: number, texto: string) => pendientes.includes(paso) ? "Falta completar" : texto;
-  return <><h1>Revise que esté todo bien</h1><p>Si algo no cierra, use «Cambiar» en la sección correspondiente. Recién al crear el contrato se guarda todo junto.</p>{cantidadErrores > 0 && <p className="owner-wizard-alert" role="alert"><Icon name="alert" size={19} />{cantidadErrores === 1 ? "Hay 1 dato para corregir." : `Hay ${cantidadErrores} datos para corregir.`} Use «Cambiar» en cada sección para llegar a ellos.</p>}<Summary rows={[["Propiedad", valor(1, propertyName), () => onCambiar(1)], ["Inquilino", valor(2, tenantName), () => onCambiar(2)], ["Alquiler inicial", valor(3, `$ ${montoConSeparadores(rent)} por mes · vence el día ${dueDay}`), () => onCambiar(3)], ["Plazo", valor(4, `${term} meses · termina el ${fechaDeFin(startDate, term) ?? "—"}`), () => onCambiar(4)], ["Actualización", valor(5, adjustment), () => onCambiar(5)], ["Otras condiciones", valor(6, resumenDeOtrasCondiciones(otras, MONEDA_DEL_CONTRATO)), () => onCambiar(6)]]} />{pendientes.length > 0 && <FaltaCompletar pendientes={pendientes} onCambiar={onCambiar} />}{conflictSection}{elapsedSection}{pdfSection}{error && <AlertaDeError mensaje={error} />}<CartelAvisosInquilino tieneCorreo={tieneCorreoInquilino} activo={avisarAlInquilino && tieneCorreoInquilino} onChange={onAvisarAlInquilino} /><aside className="owner-wizard-note"><Icon name="trend" />Las próximas cuotas se calculan automáticamente según las condiciones que definió.</aside></>;
+  return <><h1>Revise que esté todo bien</h1><p>Si algo no cierra, use «Cambiar» en la sección correspondiente. Recién al crear el contrato se guarda todo junto.</p>{elapsedSection}{cantidadErrores > 0 && <p className="owner-wizard-alert" role="alert"><Icon name="alert" size={19} />{cantidadErrores === 1 ? "Hay 1 dato para corregir." : `Hay ${cantidadErrores} datos para corregir.`} Use «Cambiar» en cada sección para llegar a ellos.</p>}<Summary rows={[["Propiedad", valor(1, propertyName), () => onCambiar(1)], ["Inquilino", valor(2, tenantName), () => onCambiar(2)], ["Alquiler inicial", valor(3, `$ ${montoConSeparadores(rent)} por mes · vence el día ${dueDay}`), () => onCambiar(3)], ["Plazo", valor(4, `${term} meses · termina el ${fechaDeFin(startDate, term) ?? "—"}`), () => onCambiar(4)], ["Actualización", valor(5, adjustment), () => onCambiar(5)], ["Otras condiciones", valor(6, resumenDeOtrasCondiciones(otras, MONEDA_DEL_CONTRATO)), () => onCambiar(6)]]} />{(pendientes.length > 0 || faltaRespuesta) && <FaltaCompletar pendientes={pendientes} faltaRespuesta={faltaRespuesta} onCambiar={onCambiar} onIrALaPregunta={onIrALaPregunta} />}{conflictSection}{pdfSection}{error && <AlertaDeError mensaje={error} />}<CartelAvisosInquilino tieneCorreo={tieneCorreoInquilino} activo={avisarAlInquilino && tieneCorreoInquilino} onChange={onAvisarAlInquilino} /><aside className="owner-wizard-note"><Icon name="trend" />Las próximas cuotas se calculan automáticamente según las condiciones que definió.</aside></>;
 }
 
 /** Lo que impide crear el contrato todavía, con un acceso directo a cada paso. */
-function FaltaCompletar({ pendientes, onCambiar }: Readonly<{ pendientes: number[]; onCambiar: (paso: number) => void }>) {
-  return <aside className="owner-wizard-note owner-wizard-pending"><Icon name="alert" /><div><p>Para crear el contrato falta completar:</p><ul>{pendientes.map((paso) => <li key={paso}><button type="button" className="owner-wizard-quiet" onClick={() => onCambiar(paso)}>{NOMBRE_DEL_PASO[paso]}</button></li>)}</ul></div></aside>;
+function FaltaCompletar({ pendientes, faltaRespuesta, onCambiar, onIrALaPregunta }: Readonly<{ pendientes: number[]; faltaRespuesta: boolean; onCambiar: (paso: number) => void; onIrALaPregunta: () => void }>) {
+  // La pregunta no es un paso al que volver: vive en esta misma pantalla, así que el acceso la enfoca.
+  return <aside className="owner-wizard-note owner-wizard-pending"><Icon name="alert" /><div><p>Para crear el contrato falta completar:</p><ul>{pendientes.map((paso) => <li key={paso}><button type="button" className="owner-wizard-quiet" onClick={() => onCambiar(paso)}>{NOMBRE_DEL_PASO[paso]}</button></li>)}{faltaRespuesta && <li><button type="button" className="owner-wizard-quiet" onClick={onIrALaPregunta}>{PREGUNTA_DE_CUOTAS}</button></li>}</ul></div></aside>;
 }
 
 function ContractWizardStep(props: Readonly<{
-  step: number; lists: CargaDeListas; propiedad: SeleccionDeContrato; inquilino: SeleccionDeContrato; rent: string; dueDay: number; term: number; startDate: string; isStartDateValid: boolean; method: ContractMethod; percentage: string; frequency: number; otras: Condiciones; pendientes: number[]; mostrarErroresDeOtras: boolean; error: string | null; erroresBackend: Record<string, string>; cantidadErrores: number; conflictSection: React.ReactNode; elapsedSection: React.ReactNode; pdfSection: React.ReactNode; avisarAlInquilino: boolean; tieneCorreoInquilino: boolean; onAvisarAlInquilino: (value: boolean) => void; onRentChange: (value: string) => void; onDueDayChange: (value: number) => void; onTermChange: (value: number) => void; onStartDateChange: (value: string) => void; onMethodChange: (value: ContractMethod) => void; onPercentageChange: (value: string) => void; onFrequencyChange: (value: number) => void; onOtrasChange: (value: Condiciones) => void; onSaltearOtras: () => void; onCambiar: (paso: number) => void;
+  step: number; lists: CargaDeListas; propiedad: SeleccionDeContrato; inquilino: SeleccionDeContrato; rent: string; dueDay: number; term: number; startDate: string; isStartDateValid: boolean; method: ContractMethod; percentage: string; frequency: number; otras: Condiciones; pendientes: number[]; mostrarErroresDeOtras: boolean; error: string | null; erroresBackend: Record<string, string>; cantidadErrores: number; conflictSection: React.ReactNode; elapsedSection: React.ReactNode; faltaRespuesta: boolean; pdfSection: React.ReactNode; avisarAlInquilino: boolean; tieneCorreoInquilino: boolean; onAvisarAlInquilino: (value: boolean) => void; onRentChange: (value: string) => void; onDueDayChange: (value: number) => void; onTermChange: (value: number) => void; onStartDateChange: (value: string) => void; onMethodChange: (value: ContractMethod) => void; onPercentageChange: (value: string) => void; onFrequencyChange: (value: number) => void; onOtrasChange: (value: Condiciones) => void; onSaltearOtras: () => void; onCambiar: (paso: number) => void; onIrALaPregunta: () => void;
 }>) {
   const { step, ...stepProps } = props;
   const steps: Record<number, React.ReactNode> = {
@@ -346,7 +347,7 @@ function ContractWizardStep(props: Readonly<{
     5: <ContractIndexStep method={stepProps.method} percentage={stepProps.percentage} frequency={stepProps.frequency} erroresBackend={stepProps.erroresBackend} onMethodChange={stepProps.onMethodChange} onPercentageChange={stepProps.onPercentageChange} onFrequencyChange={stepProps.onFrequencyChange} />,
     6: <OtrasCondiciones value={stepProps.otras} monedaDelContrato={MONEDA_DEL_CONTRATO} onChange={stepProps.onOtrasChange} onSkip={stepProps.onSaltearOtras} mostrarErrores={stepProps.mostrarErroresDeOtras} erroresDelBackend={stepProps.erroresBackend} />,
   };
-  return steps[step] ?? <ContractReviewStep lists={stepProps.lists} propiedad={stepProps.propiedad} inquilino={stepProps.inquilino} rent={stepProps.rent} dueDay={stepProps.dueDay} term={stepProps.term} startDate={stepProps.startDate} method={stepProps.method} percentage={stepProps.percentage} frequency={stepProps.frequency} otras={stepProps.otras} pendientes={stepProps.pendientes} error={stepProps.error} cantidadErrores={stepProps.cantidadErrores} conflictSection={stepProps.conflictSection} elapsedSection={stepProps.elapsedSection} pdfSection={stepProps.pdfSection} avisarAlInquilino={stepProps.avisarAlInquilino} tieneCorreoInquilino={stepProps.tieneCorreoInquilino} onAvisarAlInquilino={stepProps.onAvisarAlInquilino} onCambiar={stepProps.onCambiar} />;
+  return steps[step] ?? <ContractReviewStep lists={stepProps.lists} propiedad={stepProps.propiedad} inquilino={stepProps.inquilino} rent={stepProps.rent} dueDay={stepProps.dueDay} term={stepProps.term} startDate={stepProps.startDate} method={stepProps.method} percentage={stepProps.percentage} frequency={stepProps.frequency} otras={stepProps.otras} pendientes={stepProps.pendientes} error={stepProps.error} cantidadErrores={stepProps.cantidadErrores} conflictSection={stepProps.conflictSection} elapsedSection={stepProps.elapsedSection} faltaRespuesta={stepProps.faltaRespuesta} pdfSection={stepProps.pdfSection} avisarAlInquilino={stepProps.avisarAlInquilino} tieneCorreoInquilino={stepProps.tieneCorreoInquilino} onAvisarAlInquilino={stepProps.onAvisarAlInquilino} onCambiar={stepProps.onCambiar} onIrALaPregunta={stepProps.onIrALaPregunta} />;
 }
 
 type ModoContrato = "pdf" | "manual";
@@ -597,6 +598,14 @@ type BanderasDelContrato = Parameters<typeof contratoBloqueado>[1];
 function pasosPendientes(banderas: BanderasDelContrato, otrasValidas: boolean): number[] {
   const pendientes = [1, 2, 3, 4, 5].filter((paso) => contratoBloqueado(paso, banderas));
   return otrasValidas ? pendientes : [...pendientes, 6];
+}
+
+const PREGUNTA_DE_CUOTAS = "¿Hasta qué mes te pagaron?";
+
+/** Por qué «Crear contrato» está deshabilitado en la revisión; null si no lo está por algo que falte. */
+function motivoDelBloqueo(pendientes: number[], faltaRespuesta: boolean): string | null {
+  if (pendientes.length > 0) return "Para crear el contrato, completá lo que falta.";
+  return faltaRespuesta ? "Para crear el contrato, contestá hasta qué mes te pagaron." : null;
 }
 
 const NOMBRE_DEL_PASO: Record<number, string> = { 1: "Propiedad", 2: "Inquilino", 3: "Alquiler inicial", 4: "Plazo", 5: "Actualización", 6: "Otras condiciones" };
@@ -1173,7 +1182,7 @@ function Asistente({ kind: tipo, onClose, onComplete, onOpenContract, demo = fal
   const [diaVencimiento, setDiaVencimiento] = useState(inicial.diaVencimiento);
   const [porcentaje, setPorcentaje] = useState(inicial.porcentaje);
   const [frecuencia, setFrecuencia] = useState(inicial.frecuencia);
-  // «¿Hasta qué mes le pagaron?»: vacío hasta que el propietario contesta. Si el backend corrige la
+  // «¿Hasta qué mes te pagaron?»: vacío hasta que el propietario contesta. Si el backend corrige la
   // lista de meses (un contrato por índice no genera todas las cuotas), su lista vale mientras no
   // cambien el inicio, el plazo o el vencimiento que la originaron.
   const [pagadoHasta, setPagadoHasta] = useState<RespuestaPagadoHasta>(inicial.pagadoHasta);
@@ -1258,7 +1267,6 @@ function Asistente({ kind: tipo, onClose, onComplete, onOpenContract, demo = fal
   const mesesPorPagar = periodosBackend?.clave === claveDeFechas
     ? periodosBackend.meses
     : mesesElegibles({ inicioISO: inicio, plazoMeses: term, hoyISO: hoyArgentina });
-  const obligatorios = mesesTranscurridos({ inicioISO: inicio, plazoMeses: term, diaVencimiento, hoyISO: hoyArgentina }).filter((m) => mesesPorPagar.includes(m));
   const respuestaVigente = respuestaVigenteDe(pagadoHasta, mesesPorPagar);
   if (pagadoHasta && !respuestaVigente) {
     setPagadoHasta("");
@@ -1273,7 +1281,8 @@ function Asistente({ kind: tipo, onClose, onComplete, onOpenContract, demo = fal
     alquilerOk,
     inicioOk,
     porcentajeOk,
-    faltaRespuesta: faltaResponder(respuestaVigente, obligatorios),
+    // Siempre que haya algún mes elegible la respuesta es obligatoria (ALQ-263), no sólo con meses vencidos.
+    faltaRespuesta: faltaResponder(respuestaVigente, mesesPorPagar),
   };
   const pendientes = pasosPendientes(banderas, otrasCondicionesValidas(otras));
   const bloqueadoPorTipo: Record<WizardKind, boolean> = {
@@ -1282,6 +1291,14 @@ function Asistente({ kind: tipo, onClose, onComplete, onOpenContract, demo = fal
     contract: contratoBloqueadoEn(step, banderas, pendientes),
   };
   const bloqueado = wizardBloqueado(guardando, eligiendo, modoElegido, bloqueadoPorTipo, kind);
+  const motivoDelBloqueoDeCrear = kind === "contract" && !eligiendo && finish && !guardando
+    ? motivoDelBloqueo(pendientes, banderas.faltaRespuesta)
+    : null;
+  const preguntaDeCuotas = useRef<HTMLElement>(null);
+  const irALaPregunta = () => {
+    preguntaDeCuotas.current?.scrollIntoView({ block: "center" });
+    preguntaDeCuotas.current?.focus({ preventScroll: true });
+  };
 
   // --- El contrato como borrador ---
   // Nace con lo primero que carga el propietario; desde ahí se guarda solo. Sólo en «Nuevo contrato» y con sesión.
@@ -1620,7 +1637,9 @@ function Asistente({ kind: tipo, onClose, onComplete, onOpenContract, demo = fal
     erroresBackend={erroresBackend}
     cantidadErrores={Object.keys(erroresBackend).length}
     conflictSection={conflictSection}
-    elapsedSection={<PagosTranscurridos meses={mesesPorPagar} value={respuestaVigente} onChange={(valor) => { setPagadoHasta(valor); setAvisoCuotas(false); }} inicioISO={inicio} alquiler={Number(alquiler)} frecuenciaMeses={method === "NONE" ? null : frecuencia} tieneRecargo={punitoriosCargados(otras.punitorios)} hoyISO={hoyArgentina} diaVencimiento={diaVencimiento} obligatorio={obligatorios.length > 0} aviso={avisoCuotas ? "La selección ya no está disponible. Elija nuevamente." : null} />}
+    faltaRespuesta={banderas.faltaRespuesta}
+    onIrALaPregunta={irALaPregunta}
+    elapsedSection={<PagosTranscurridos ref={preguntaDeCuotas} meses={mesesPorPagar} value={respuestaVigente} onChange={(valor) => { setPagadoHasta(valor); setAvisoCuotas(false); }} inicioISO={inicio} alquiler={Number(alquiler)} frecuenciaMeses={method === "NONE" ? null : frecuencia} tieneRecargo={punitoriosCargados(otras.punitorios)} diasDeGracia={Number(otras.punitorios.graceDays) || 0} hoyISO={hoyArgentina} diaVencimiento={diaVencimiento} aviso={avisoCuotas ? "La selección ya no está disponible. Elegí de nuevo." : null} />}
     pdfSection={<PdfDelContrato habilitado={guardaBorrador} documento={pdf.documento} ocupado={pdf.ocupado} error={pdf.error} onElegir={(archivo) => void pdf.adjuntar(archivo)} onQuitar={() => void pdf.quitar()} />}
     avisarAlInquilino={avisarAlInquilino}
     tieneCorreoInquilino={tieneCorreoInquilino}
@@ -1708,7 +1727,8 @@ function Asistente({ kind: tipo, onClose, onComplete, onOpenContract, demo = fal
         <button type="button" className="owner-wizard-quiet" onClick={atras} disabled={atrasDeshabilitado}>
           Atrás
         </button>
-        <button type="button" className="owner-wizard-next" onClick={next} disabled={bloqueado}>
+        {motivoDelBloqueoDeCrear && <span id="motivo-crear-contrato" className="owner-wizard-motivo">{motivoDelBloqueoDeCrear}</span>}
+        <button type="button" className="owner-wizard-next" onClick={next} disabled={bloqueado} aria-describedby={motivoDelBloqueoDeCrear ? "motivo-crear-contrato" : undefined}>
           <ContenidoDelBoton eligiendo={eligiendo} guardando={guardando} finish={finish} etiquetaDeCierre={finishLabel} />
         </button>
       </footer>

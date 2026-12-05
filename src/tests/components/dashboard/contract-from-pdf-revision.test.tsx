@@ -562,10 +562,10 @@ describe("opcionales que el contrato no menciona", () => {
 });
 
 describe("cuotas anteriores a hoy", () => {
-  it("con el inicio en el pasado, exige «¿Hasta qué mes le pagaron?» antes de crear", async () => {
+  it("con el inicio en el pasado, exige «¿Hasta qué mes te pagaron?» antes de crear", async () => {
     await hastaLaRevision(lectura({ "dates.startDate": campo("2026-03-01") }));
     await resolverTodo();
-    expect(within(screen.getByRole("radiogroup", { name: "¿Hasta qué mes le pagaron?" })).getAllByRole("radio").length).toBeGreaterThan(1);
+    expect(within(screen.getByRole("radiogroup", { name: "¿Hasta qué mes te pagaron?" })).getAllByRole("radio").length).toBeGreaterThan(1);
     expect(crear()).toBeDisabled();
     expect(screen.getByText("Queda 1 por resolver")).toBeInTheDocument();
 
@@ -573,7 +573,7 @@ describe("cuotas anteriores a hoy", () => {
     expect(crear()).toBeEnabled();
   });
 
-  const pregunta = () => screen.getByRole("radiogroup", { name: "¿Hasta qué mes le pagaron?" });
+  const pregunta = () => screen.getByRole("radiogroup", { name: "¿Hasta qué mes te pagaron?" });
   const mes = () => screen.getByRole("combobox", { name: "Mes" });
   const anio = () => screen.getByRole("combobox", { name: "Año" });
   const nombresDe = (selector: HTMLElement) => within(selector).getAllByRole("option").map((o) => o.textContent);
@@ -591,8 +591,8 @@ describe("cuotas anteriores a hoy", () => {
 
     await userEvent.click(within(pregunta()).getByRole("radio", { name: /Ya se pagaron algunas cuotas/ }));
 
-    expect(nombresDe(mes())).toEqual(["Elija el mes", "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"]);
-    expect(nombresDe(anio())).toEqual(["Elija el año", "2025", "2026"]);
+    expect(nombresDe(mes())).toEqual(["Elegí el mes", "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"]);
+    expect(nombresDe(anio())).toEqual(["Elegí el año", "2025", "2026"]);
     expect(crear()).toBeDisabled();
   });
 
@@ -602,10 +602,10 @@ describe("cuotas anteriores a hoy", () => {
     await userEvent.click(within(pregunta()).getByRole("radio", { name: /Ya se pagaron algunas cuotas/ }));
 
     await userEvent.selectOptions(anio(), "2025");
-    expect(nombresDe(mes())).toEqual(["Elija el mes", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"]);
+    expect(nombresDe(mes())).toEqual(["Elegí el mes", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"]);
 
     await userEvent.selectOptions(anio(), "2026");
-    expect(nombresDe(mes())).toEqual(["Elija el mes", "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto"]);
+    expect(nombresDe(mes())).toEqual(["Elegí el mes", "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto"]);
   });
 
   it("elegir mes y año habilita crear, dice qué pasa y viaja con el contrato", async () => {
@@ -661,7 +661,7 @@ describe("cuotas anteriores a hoy", () => {
     await hastaLaRevision(lectura({ "dates.startDate": campo("2026-01-01") }));
     await resolverTodo();
     await userEvent.click(within(pregunta()).getByRole("radio", { name: /Ya se pagaron algunas cuotas/ }));
-    expect(nombresDe(anio())).toEqual(["Elija el año", "2026"]);
+    expect(nombresDe(anio())).toEqual(["Elegí el año", "2026"]);
     expect(anio()).toHaveValue("2026");
     await userEvent.selectOptions(mes(), "Marzo");
     expect(crear()).toBeEnabled();
@@ -675,6 +675,32 @@ describe("cuotas anteriores a hoy", () => {
     await userEvent.click(crear());
     await waitFor(() => expect(mockOnboard).toHaveBeenCalled());
     expect(mockOnboard.mock.calls[0][0].elapsed).toEqual({ paidThrough: "2026-11" });
+  });
+
+  it("la respuesta es obligatoria aunque sólo exista el mes actual, con la ayuda en vos", async () => {
+    vi.setSystemTime(new Date("2026-11-10T15:00:00Z"));
+    await hastaLaRevision(lectura({ "dates.startDate": campo("2026-11-01") }));
+    await resolverTodo();
+    expect(within(pregunta()).getAllByRole("radio").map((o) => o.textContent)).toEqual(["noviembre 2026", "Ninguno todavía"]);
+    expect(screen.getByText("Tenés que elegir una opción para continuar.")).toBeInTheDocument();
+    expect(screen.getByText("Indicá hasta qué mes cobraste las cuotas.")).toBeInTheDocument();
+    expect(screen.queryByText(/Debe elegir|Puede dejar|Elija una opción/)).not.toBeInTheDocument();
+    expect(crear()).toBeDisabled();
+    expect(screen.getByText("Queda 1 por resolver")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("radio", { name: "Ninguno todavía" }));
+    expect(screen.queryByText("Tenés que elegir una opción para continuar.")).not.toBeInTheDocument();
+    expect(crear()).toBeEnabled();
+  });
+
+  it("un contrato que empieza hoy con vencimiento el 1: «vence hoy», sin deuda ni aviso", async () => {
+    vi.setSystemTime(new Date("2026-12-04T15:00:00Z"));
+    await hastaLaRevision(lectura({ "dates.startDate": campo("2026-12-04"), "rent.dueDay": campo(1, "INFERRED") }));
+    await resolverTodo();
+    await userEvent.click(screen.getByRole("radio", { name: "Ninguno todavía" }));
+    expect(screen.getByText("Diciembre vence hoy.")).toBeInTheDocument();
+    const consecuencia = screen.getByText("Diciembre vence hoy.").closest(".owner-wizard-note")!;
+    expect(consecuencia).not.toHaveTextContent(/como deuda|aviso|va a recibir|recargo/);
   });
 
   it("manda la respuesta con el contrato", async () => {
@@ -692,7 +718,7 @@ describe("cuotas anteriores a hoy", () => {
     await userEvent.click(screen.getByRole("radio", { name: "Ninguno todavía" }));
     mockOnboard.mockRejectedValueOnce(new ApiError(400, "x", ERROR.ELAPSED_INVOICES_DECISION_REQUIRED, { "elapsed.periods": "2026-03,2026-04" }));
     await userEvent.click(crear());
-    expect(await screen.findByRole("alert")).toHaveTextContent(/Indique hasta qué mes le pagaron/);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Indicá hasta qué mes te pagaron/);
     expect(crear()).toBeDisabled();
   });
 });
