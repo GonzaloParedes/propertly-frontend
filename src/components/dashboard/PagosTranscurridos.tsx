@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type Ref } from "react";
 import { Icon } from "@/components/ui/Icon";
 import type { Currency } from "@/lib/backend-types";
 import { consecuenciaDe, faltaResponder, nombreDeMes, NINGUNO, type RespuestaPagadoHasta } from "@/lib/transcurridos";
@@ -63,8 +63,8 @@ function ElegirMes({ meses, value, onChange }: Readonly<{ meses: string[]; value
 
   return (
     <>
-      <div className="owner-wizard-options" role="radiogroup" aria-label="¿Hasta qué mes le pagaron?">
-        {opcion("Ya se pagaron algunas cuotas", "Indique hasta qué mes se cobraron.", algunas && !ninguna, () => {
+      <div className="owner-wizard-options" role="radiogroup" aria-label="¿Hasta qué mes te pagaron?">
+        {opcion("Ya se pagaron algunas cuotas", "Indicá hasta qué mes se cobraron.", algunas && !ninguna, () => {
           setAlgunas(true);
           if (value !== "") onChange("");
         })}
@@ -80,14 +80,14 @@ function ElegirMes({ meses, value, onChange }: Readonly<{ meses: string[]; value
           <label className="owner-wizard-field">
             <span>Mes</span>
             <select value={mes} onChange={(event) => elegirMes(event.target.value)}>
-              <option value="" disabled>Elija el mes</option>
+              <option value="" disabled>Elegí el mes</option>
               {opcionesDeMes.map((m) => <option key={m} value={m}>{NOMBRES_DE_MES[Number(m) - 1]}</option>)}
             </select>
           </label>
           <label className="owner-wizard-field">
             <span>Año</span>
             <select value={anio} onChange={(event) => elegirAnio(event.target.value)}>
-              <option value="" disabled>Elija el año</option>
+              <option value="" disabled>Elegí el año</option>
               {anios.map((a) => <option key={a} value={a}>{a}</option>)}
             </select>
           </label>
@@ -98,12 +98,12 @@ function ElegirMes({ meses, value, onChange }: Readonly<{ meses: string[]; value
 }
 
 /**
- * «¿Hasta qué mes le pagaron?» para un contrato que ya empezó. Nada viene elegido:
- * contestar por el propietario sería decidir si un inquilino debe o no, y esa
- * respuesta cambia lo que ve él y lo que recibe el inquilino. Debajo de la
- * elección va lo que va a pasar, antes de crear nada.
+ * «¿Hasta qué mes te pagaron?» para un contrato con meses elegibles. Nada viene elegido y la
+ * respuesta es siempre obligatoria: contestar por el propietario sería decidir si un inquilino
+ * debe o no, y esa respuesta cambia lo que ve él. Debajo de la elección va lo que va a pasar,
+ * antes de crear nada. `ref` apunta a la sección para llevarle el foco desde la lista de pendientes.
  */
-export default function PagosTranscurridos({ meses, value, onChange, inicioISO, alquiler, frecuenciaMeses, tieneRecargo, hoyISO, diaVencimiento, obligatorio, aviso, moneda }: Readonly<{
+export default function PagosTranscurridos({ meses, value, onChange, inicioISO, alquiler, frecuenciaMeses, tieneRecargo, diasDeGracia, hoyISO, diaVencimiento, aviso, moneda, ref }: Readonly<{
   meses: string[];
   value: RespuestaPagadoHasta;
   onChange: (respuesta: RespuestaPagadoHasta) => void;
@@ -112,16 +112,18 @@ export default function PagosTranscurridos({ meses, value, onChange, inicioISO, 
   /** null: el contrato no se ajusta. */
   frecuenciaMeses: number | null;
   tieneRecargo: boolean;
+  /** Días de gracia de los punitorios; ausente = 0. */
+  diasDeGracia?: number;
   hoyISO: string;
   diaVencimiento: number;
-  obligatorio: boolean;
   /** Un aviso propio de la pantalla, por ejemplo cuando el backend corrigió la lista. */
   aviso?: string | null;
   /** La del alquiler. Ausente = ARS. */
   moneda?: Currency;
+  ref?: Ref<HTMLElement>;
 }>) {
   if (meses.length === 0) return null;
-  const consecuencia = consecuenciaDe({ meses, respuesta: value, inicioISO, alquiler, frecuenciaMeses, tieneRecargo, hoyISO, diaVencimiento, moneda });
+  const consecuencia = consecuenciaDe({ meses, respuesta: value, inicioISO, alquiler, frecuenciaMeses, tieneRecargo, diasDeGracia, hoyISO, diaVencimiento, moneda });
   const opcion = (clave: string, etiqueta: string) => {
     const elegida = value === clave;
     return (
@@ -131,22 +133,22 @@ export default function PagosTranscurridos({ meses, value, onChange, inicioISO, 
     );
   };
   return (
-    <section className="owner-pagos-transcurridos" aria-label="Cuotas cobradas">
-      <p className="owner-wizard-label">¿Hasta qué mes le pagaron?</p>
-      <p className="owner-wizard-help">Indique hasta qué mes cobró las cuotas. {obligatorio ? "Debe elegir una opción para continuar." : "Puede dejar esta respuesta sin completar."}</p>
+    <section ref={ref} tabIndex={-1} className="owner-pagos-transcurridos" aria-label="Cuotas cobradas">
+      <p className="owner-wizard-label">¿Hasta qué mes te pagaron?</p>
+      <p className="owner-wizard-help">Indicá hasta qué mes cobraste las cuotas.</p>
       {aviso && <p className="owner-wizard-alert" role="alert"><Icon name="alert" size={19} />{aviso}</p>}
       {meses.length > MAX_MESES_EN_CHIPS ? (
         // Cuando cambia la lista de meses (otras fechas, o la corrige el backend) se vuelve a empezar.
         <ElegirMes key={meses.join(",")} meses={meses} value={value} onChange={onChange} />
       ) : (
-        <div className="owner-wizard-chips" role="radiogroup" aria-label="¿Hasta qué mes le pagaron?">
+        <div className="owner-wizard-chips" role="radiogroup" aria-label="¿Hasta qué mes te pagaron?">
           {meses.map((mes) => opcion(mes, nombreDeMes(mes)))}
           {opcion(NINGUNO, "Ninguno todavía")}
         </div>
       )}
       {consecuencia
         ? <div className="owner-wizard-note" aria-live="polite">{consecuencia.frases.map((frase) => <p key={frase}>{frase}</p>)}</div>
-        : obligatorio && faltaResponder(value, meses) && <p className="owner-wizard-help">Elija una opción para poder seguir.</p>}
+        : faltaResponder(value, meses) && <p className="owner-wizard-help">Tenés que elegir una opción para continuar.</p>}
     </section>
   );
 }

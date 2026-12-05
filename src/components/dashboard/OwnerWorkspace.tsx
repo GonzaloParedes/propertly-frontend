@@ -413,6 +413,11 @@ function mensajeDeErrorArchivar(err: unknown): string {
   return "No pudimos eliminar la propiedad. Inténtelo de nuevo más tarde.";
 }
 
+/** Sólo se promete el mail cuando el contrato tiene los avisos prendidos y el inquilino tiene correo: si no, no sale ninguno. */
+function textoDeImporteConfirmado(avisaAlInquilino: boolean): string {
+  return avisaAlInquilino ? "Importe confirmado. Le avisamos a tu inquilino que ya puede pagar." : "Importe confirmado.";
+}
+
 /** Los pocos 400 de cobranzas que el propietario puede resolver solo. */
 function mensajeDeErrorCobranza(err: unknown): string {
   if (err instanceof AuthExpiredError) return "Su sesión expiró. Vuelva a iniciar sesión.";
@@ -2280,7 +2285,7 @@ function AccountEditDialog({ account, email, error, isBusy, isValid, onClose, on
 function ReminderSettingsDialog({ settings, error, isBusy, onClose, onChange, onSave }: Readonly<{ settings: ReminderSettingsResponse; error: string | null; isBusy: boolean; onClose: () => void; onChange: (settings: ReminderSettingsResponse) => void; onSave: () => void }>) {
   const saveLabel = isBusy ? "Guardando…" : "Guardar";
   const schedule = settings.enabled ? <div className="owner-reminder-rows"><Counter label="Días antes del vencimiento" value={settings.daysBeforeDue} unit="días" min={DIAS_MIN} max={DIAS_MAX} onChange={(value) => onChange({ ...settings, daysBeforeDue: value })} /><SwitchRow label="Avisar el día del vencimiento" checked={settings.dueDateReminderEnabled} onChange={(value) => onChange({ ...settings, dueDateReminderEnabled: value })} /><Counter label="Días después del vencimiento" value={settings.daysAfterDue} unit="días" min={DIAS_MIN} max={DIAS_MAX} onChange={(value) => onChange({ ...settings, daysAfterDue: value })} /></div> : null;
-  return <Dialog title="Editar recordatorios" onClose={onClose}><div className="owner-dialog__body owner-dialog__body--reminders"><p>Estos avisos le llegan al inquilino por correo. El aviso de cuota confirmada se envía siempre, aunque los recordatorios estén apagados.</p><SwitchRow label="Enviar recordatorios" checked={settings.enabled} onChange={(value) => onChange({ ...settings, enabled: value })} />{schedule}{error && <AlertaDeError mensaje={error} />}</div><div className="owner-dialog__foot"><Button tone="quiet" onClick={onClose} disabled={isBusy}>Cancelar</Button><Button busy={isBusy} onClick={onSave}>{saveLabel}</Button></div></Dialog>;
+  return <Dialog title="Editar recordatorios" onClose={onClose}><div className="owner-dialog__body owner-dialog__body--reminders"><p>Estos recordatorios le llegan por correo al inquilino de cada contrato con los avisos prendidos. El aviso de cuota confirmada sale aunque apagues los recordatorios.</p><SwitchRow label="Enviar recordatorios" checked={settings.enabled} onChange={(value) => onChange({ ...settings, enabled: value })} />{schedule}{error && <AlertaDeError mensaje={error} />}</div><div className="owner-dialog__foot"><Button tone="quiet" onClick={onClose} disabled={isBusy}>Cancelar</Button><Button busy={isBusy} onClick={onSave}>{saveLabel}</Button></div></Dialog>;
 }
 
 function isAccountValid(account: UserUpdateRequest | null): boolean {
@@ -3436,7 +3441,7 @@ export default function OwnerWorkspace({ initialView, activeView, onNavigate, to
     archiveProperty: (property) => void archivarPropiedad(property),
     closePaymentReview: () => setEnRevision(null),
     closeInvoiceConfirmation: () => setConfirmando(null),
-    confirmInvoice: (invoiceId) => void accionDeCuota(() => AlquiaBackendClient.invoices.confirm(invoiceId), () => setConfirmando(null), "Importe confirmado. Le avisamos al inquilino que ya puede pagar."),
+    confirmInvoice: (invoiceId) => void accionDeCuota(() => AlquiaBackendClient.invoices.confirm(invoiceId), () => setConfirmando(null), textoDeImporteConfirmado(confirmando?.invoiceId === invoiceId && confirmando.inquilinoRecibeAvisos === true)),
     viewReceipt: (paymentId) => verComprobante(paymentId),
     rejectPayment: (paymentId) => accionDeCuota(() => AlquiaBackendClient.payments.reject(paymentId), () => setEnRevision(null), "Pago rechazado. El inquilino puede cargar un comprobante nuevo."),
     confirmPayment: (paymentId) => accionDeCuota(() => AlquiaBackendClient.payments.confirm(paymentId), () => setEnRevision(null), `Pago confirmado. La cuota de ${revisionActual?.periodo} quedó pagada.`),
