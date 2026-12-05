@@ -458,3 +458,39 @@ describe("lista de contratos", () => {
     expect(screen.getByText("Programado")).toBeInTheDocument();
   });
 });
+
+describe("ayudas de ICL e IPC al cambiar condiciones (ALQ-273)", () => {
+  it("elegir ICL o IPC muestra su ayuda; porcentaje y sin ajuste, ninguna", async () => {
+    await abrir(contrato());
+    await userEvent.click(screen.getByRole("button", { name: "Cambiar condiciones" }));
+    const icl = "Índice del BCRA que ajusta los alquileres según inflación y salarios";
+    const ipc = "Índice de precios al consumidor (inflación) que publica el INDEC";
+    expect(screen.queryByText(icl)).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Según el ICL" }));
+    expect(screen.getByText(icl)).toBeVisible();
+    expect(screen.queryByText(ipc)).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Según el IPC" }));
+    expect(screen.getByText(ipc)).toBeVisible();
+    expect(screen.queryByText(icl)).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Sin ajuste" }));
+    expect(screen.queryByText(ipc)).not.toBeInTheDocument();
+  });
+
+  it("al cambiar el índice scrollea la ayuda, pero no al abrir si ya era ICL", async () => {
+    const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView");
+    try {
+      await abrir(contrato({ incrementMethod: "INDEX", incrementIndexName: "ICL", incrementFrequencyMonths: 6, incrementValue: undefined }));
+      await userEvent.click(screen.getByRole("button", { name: "Cambiar condiciones" }));
+      const dialogo = screen.getByRole("dialog");
+      expect(within(dialogo).getByText("Índice del BCRA que ajusta los alquileres según inflación y salarios")).toBeVisible();
+      expect(scrollIntoView).not.toHaveBeenCalled();
+      await userEvent.click(within(dialogo).getByRole("button", { name: "Según el IPC" }));
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
+    } finally {
+      scrollIntoView.mockRestore();
+    }
+  });
+});

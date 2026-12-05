@@ -38,7 +38,7 @@ export default function DashboardLayout({
         <DashboardNav />
         <Tutorial auto />
         <ReportarProblema />
-        <main className="flex flex-1 flex-col"><BannerDePlan />{children}</main>
+        <main className="owner-shell flex flex-1 flex-col"><BannerDePlan />{children}</main>
       </div>
     </ThemeProvider>
   );

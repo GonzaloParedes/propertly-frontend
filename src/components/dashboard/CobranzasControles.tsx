@@ -1,3 +1,4 @@
+import { AyudaJerga } from "@/components/ui/AyudaJerga";
 import { Icon } from "@/components/ui/Icon";
 import type { AvisoDeCuotasSinConfirmar, FiltroCobranza, FilaCobranza } from "@/lib/cobranzas";
 
@@ -14,7 +15,7 @@ export function AvisoDeCuotasPorConfirmar({ aviso, ocupado, onConfirm }: Readonl
   const { cuota } = aviso;
   return <div className={`owner-atencion${aviso.urgente ? " owner-atencion--urgente" : ""}`}>
     <Icon name="alert" size={20} />
-    <p><b>{aviso.titulo}</b> {aviso.detalle}</p>
+    <p><b>{aviso.titulo}</b> {aviso.detalle}<AyudaJerga termino="importeSinConfirmar" /></p>
     {cuota && <button type="button" className="owner-atencion__accion" disabled={ocupado}
       aria-label={`Confirmar importe de ${cuota.direccion}`} onClick={() => onConfirm(cuota)}>Confirmar importe</button>}
   </div>;
