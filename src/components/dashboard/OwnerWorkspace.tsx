@@ -2001,8 +2001,9 @@ function useScheduledContractLoad({ successorId, refreshKey, setScheduled }: Rea
   }, [successorId, refreshKey, setScheduled]);
 }
 
-function useOverviewLoad({ enabled, setOverview, setProjection }: Readonly<{
+function useOverviewLoad({ enabled, refreshKey, setOverview, setProjection }: Readonly<{
   enabled: boolean;
+  refreshKey: number;
   setOverview: React.Dispatch<React.SetStateAction<OverviewData | LoadFailure | null>>;
   setProjection: React.Dispatch<React.SetStateAction<ProyeccionDeInicio>>;
 }>) {
@@ -2025,7 +2026,7 @@ function useOverviewLoad({ enabled, setOverview, setProjection }: Readonly<{
     return () => {
       cancelled = true;
     };
-  }, [enabled, setOverview, setProjection]);
+  }, [enabled, refreshKey, setOverview, setProjection]);
 }
 
 async function loadTenantRows() {
@@ -2232,7 +2233,7 @@ function ArchivePropertyDialog({ property, error, isBusy, onClose, onArchive }: 
 
 function TerminateContractDialog({ scheduledMonth, endDate, error, isBusy, onClose, onEndDateChange, onTerminate }: Readonly<{ scheduledMonth: string | null; endDate: string; error: string | null; isBusy: boolean; onClose: () => void; onEndDateChange: (date: string) => void; onTerminate: () => void }>) {
   const buttonLabel = isBusy ? "Finalizando…" : "Finalizar contrato";
-  return <Dialog title="Finalizar este contrato" onClose={onClose}><div className="owner-dialog__body"><p>El contrato queda terminado desde la fecha que indique. <b>Las cuotas posteriores que todavía no estén pagas se eliminan</b>; las ya cobradas y su historial se conservan.</p>{scheduledMonth && <p>El cambio de condiciones programado desde {scheduledMonth} también se descarta.</p>}<label className="owner-wizard-field owner-wizard-field--medium"><span className="owner-wizard-label">FECHA DE TERMINACIÓN</span><input type="date" value={endDate} onChange={(event) => onEndDateChange(event.target.value)} /></label>{error && <AlertaDeError mensaje={error} />}</div><div className="owner-dialog__foot"><Button tone="quiet" onClick={onClose} disabled={isBusy}>Cancelar</Button><Button tone="danger" busy={isBusy} disabled={!endDate} onClick={onTerminate}>{buttonLabel}</Button></div></Dialog>;
+  return <Dialog title="Finalizar este contrato" onClose={onClose}><div className="owner-dialog__body"><p>El contrato queda terminado desde la fecha que indique. <b>Se eliminan las cuotas sin pagar que vencen después de esa fecha.</b> Las que vencieron antes quedan como deuda, y las ya cobradas y su historial se conservan.</p>{scheduledMonth && <p>El cambio de condiciones programado desde {scheduledMonth} también se descarta.</p>}<label className="owner-wizard-field owner-wizard-field--medium"><span className="owner-wizard-label">FECHA DE TERMINACIÓN</span><input type="date" value={endDate} onChange={(event) => onEndDateChange(event.target.value)} /></label>{error && <AlertaDeError mensaje={error} />}</div><div className="owner-dialog__foot"><Button tone="quiet" onClick={onClose} disabled={isBusy}>Cancelar</Button><Button tone="danger" busy={isBusy} disabled={!endDate} onClick={onTerminate}>{buttonLabel}</Button></div></Dialog>;
 }
 
 function PaymentReviewDialog({ row, error, isBusy, onClose, onViewReceipt, onRejectPayment, onConfirmPayment }: Readonly<{ row: FilaCobranza; error: string | null; isBusy: boolean; onClose: () => void; onViewReceipt: (paymentId: number) => void | Promise<unknown>; onRejectPayment: (paymentId: number) => Promise<void>; onConfirmPayment: (paymentId: number) => Promise<void> }>) {
@@ -2609,6 +2610,7 @@ export default function OwnerWorkspace({ initialView, activeView, onNavigate, to
   // tapar el alquiler vigente ni el documento.
   const [aumentos, setAumentos] = useState<CargaDeAumentos>(null);
   const [recargaContrato, setRecargaContrato] = useState(0);
+  const [recargaInicio, setRecargaInicio] = useState(0);
   const [cuotasSinConfirmar, setCuotasSinConfirmar] = useState<FilaCobranza[]>([]);
   const [finalizando, setFinalizando] = useState(false);
   const [fechaFin, setFechaFin] = useState("");
@@ -2757,7 +2759,7 @@ export default function OwnerWorkspace({ initialView, activeView, onNavigate, to
 
   const necesitaInicio = cargas.overview;
 
-  useOverviewLoad({ enabled: necesitaInicio, setOverview: setCargaInicio, setProjection: setProyeccion });
+  useOverviewLoad({ enabled: necesitaInicio, refreshKey: recargaInicio, setOverview: setCargaInicio, setProjection: setProyeccion });
 
   const necesitaPropiedades = cargas.properties;
 
@@ -3295,6 +3297,10 @@ export default function OwnerWorkspace({ initialView, activeView, onNavigate, to
       await AlquiaBackendClient.contracts.terminate(contratoId, { terminationDate: fechaFin });
       setFinalizando(false);
       setRecargaContrato((n) => n + 1);
+      // El detalle se abre desde Inicio sin salir de esa vista, así que su carga no se
+      // vuelve a disparar al volver: terminar borra cuotas y baja el contrato de «activos».
+      // Cobranzas no necesita nada: sólo se carga estando en ella, y desde el detalle no se llega.
+      setRecargaInicio((n) => n + 1);
       toast.exito("Contrato finalizado.");
     } catch (err) {
       setErrorContrato(mensajeErrorAlFinalizarContrato(err));
