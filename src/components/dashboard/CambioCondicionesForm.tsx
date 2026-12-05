@@ -84,10 +84,16 @@ export default function CambioCondicionesForm({
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const ayudaRef = useRef<HTMLElement>(null);
+  const montado = useRef(false);
 
   // Al elegir ICL o IPC la ayuda aparece al pie del body; en 390 px queda detrás
-  // del pie fijo si no se scrollea. `nearest` no mueve nada si ya está a la vista.
+  // del pie fijo si no se scrollea. No se scrollea al abrir si el contrato ya era
+  // ICL o IPC. `nearest` no mueve nada si ya está a la vista.
   useLayoutEffect(() => {
+    if (!montado.current) {
+      montado.current = true;
+      return;
+    }
     if (c.metodo !== "ICL" && c.metodo !== "IPC") return;
     ayudaRef.current?.scrollIntoView?.({ block: "nearest" });
   }, [c.metodo]);

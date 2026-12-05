@@ -514,6 +514,20 @@ describe("ayudas de ICL e IPC (ALQ-273)", () => {
     expect(screen.queryByText("01/11/2026 · Ajusta por IPC cada 3 meses")).not.toBeInTheDocument();
   });
 
+  it("un índice sin ayuda de jerga (CAC) igual muestra cómo se actualiza", async () => {
+    await abrir(contrato({
+      incrementMethod: "INDEX",
+      incrementIndexName: "CAC",
+      incrementFrequencyMonths: 6,
+      incrementValue: undefined,
+      nextIncrementDate: "2026-11-01",
+    }));
+    expect(screen.getByText("Ajusta por CAC cada 6 meses")).toBeVisible();
+    expect(screen.getByText("01/11/2026 · A definir")).toBeVisible();
+    expect(screen.queryByText(ICL)).not.toBeInTheDocument();
+    expect(screen.queryByText(IPC)).not.toBeInTheDocument();
+  });
+
   it("porcentaje fijo y sin ajuste no muestran ayuda de índice", async () => {
     await abrir(contrato());
     expect(screen.queryByText(ICL)).not.toBeInTheDocument();

@@ -275,14 +275,15 @@ describe("ayudas de ICL e IPC al cambiar condiciones (ALQ-273)", () => {
     expect(screen.queryByText(ipc)).not.toBeInTheDocument();
   });
 
-  it("al elegir ICL, scrollea la ayuda para que no quede detrás del pie", async () => {
+  it("al cambiar el índice scrollea la ayuda, pero no al abrir si ya era ICL", async () => {
     const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView");
     try {
-      await abrir(contrato());
+      await abrir(contrato({ incrementMethod: "INDEX", incrementIndexName: "ICL", incrementFrequencyMonths: 6, incrementValue: undefined }));
       await userEvent.click(screen.getByRole("button", { name: "Cambiar condiciones" }));
-      scrollIntoView.mockClear();
-      await userEvent.click(screen.getByRole("button", { name: "Según el ICL" }));
-      expect(screen.getByText("Índice del BCRA que ajusta los alquileres según inflación y salarios")).toBeVisible();
+      const dialogo = screen.getByRole("dialog");
+      expect(within(dialogo).getByText("Índice del BCRA que ajusta los alquileres según inflación y salarios")).toBeVisible();
+      expect(scrollIntoView).not.toHaveBeenCalled();
+      await userEvent.click(within(dialogo).getByRole("button", { name: "Según el IPC" }));
       expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
     } finally {
       scrollIntoView.mockRestore();
