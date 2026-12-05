@@ -1,13 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { AyudaJerga } from "@/components/ui/AyudaJerga";
 import { Icon } from "@/components/ui/Icon";
 import { Spinner } from "@/components/ui/Spinner";
 
 export type AccionDelMenu = {
   clave: string;
   texto: string;
+  /** Línea de ayuda visible bajo el texto; el nombre accesible sigue siendo `texto`. */
+  ayuda?: string;
   deshabilitada?: boolean;
   alElegir: () => void | Promise<unknown>;
 };
@@ -15,6 +18,7 @@ export type AccionDelMenu = {
 type Posicion = { right: number; top?: number; bottom?: number };
 
 const ALTO_DE_OPCION = 44;
+const ALTO_DE_OPCION_CON_AYUDA = 96;
 const AIRE = 6;
 
 /**
@@ -22,8 +26,8 @@ const AIRE = 6;
  * borde, así que va a `document.body` con `position: fixed`, anclado al botón.
  * Se abre hacia abajo salvo que no entre y arriba sí.
  */
-function posicionDelMenu(ancla: DOMRect, cantidad: number): Posicion {
-  const alto = cantidad * ALTO_DE_OPCION + AIRE * 2 + 4;
+function posicionDelMenu(ancla: DOMRect, acciones: AccionDelMenu[]): Posicion {
+  const alto = acciones.reduce((suma, accion) => suma + (accion.ayuda ? ALTO_DE_OPCION_CON_AYUDA : ALTO_DE_OPCION), 0) + AIRE * 2 + 4;
   const right = Math.max(8, window.innerWidth - ancla.right);
   const entraAbajo = ancla.bottom + AIRE + alto <= window.innerHeight;
   const entraArriba = ancla.top - AIRE - alto >= 0;
@@ -118,6 +122,7 @@ export function MenuDeAcciones({ etiqueta, acciones }: Readonly<{ etiqueta: stri
   const boton = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const anclaAlAbrir = useRef<DOMRect | null>(null);
+  const idBase = useId();
   const abierto = posicion !== null;
   const cerrar = useCallback(() => setPosicion(null), []);
 
@@ -128,7 +133,7 @@ export function MenuDeAcciones({ etiqueta, acciones }: Readonly<{ etiqueta: stri
   function abrir() {
     if (!boton.current) return;
     anclaAlAbrir.current = boton.current.getBoundingClientRect();
-    setPosicion(posicionDelMenu(anclaAlAbrir.current, acciones.length));
+    setPosicion(posicionDelMenu(anclaAlAbrir.current, acciones));
   }
 
   function cerrarYVolver() {
@@ -171,8 +176,10 @@ export function MenuDeAcciones({ etiqueta, acciones }: Readonly<{ etiqueta: stri
     {posicion && createPortal(
       <div ref={menu} role="menu" aria-label="Más acciones" className="owner-menu" style={posicion} onKeyDown={alTeclearEnElMenu}>
         {acciones.map((accion) => (
-          <button key={accion.clave} type="button" role="menuitem" className="owner-menu__item" disabled={accion.deshabilitada} onClick={() => elegir(accion)}>
+          <button key={accion.clave} type="button" role="menuitem" className={`owner-menu__item${accion.ayuda ? " owner-menu__item--ayuda" : ""}`} disabled={accion.deshabilitada}
+            aria-label={accion.ayuda ? accion.texto : undefined} aria-describedby={accion.ayuda ? `${idBase}-${accion.clave}` : undefined} onClick={() => elegir(accion)}>
             {accion.texto}
+            {accion.ayuda && <AyudaJerga texto={accion.ayuda} id={`${idBase}-${accion.clave}`} />}
           </button>
         ))}
       </div>,
