@@ -232,6 +232,41 @@ describe("acciones", () => {
     expect(await screen.findByText(/Importe confirmado/)).toBeInTheDocument();
   });
 
+  describe("el aviso al confirmar el importe sólo promete el mail si sale", () => {
+    async function confirmarImporte(contratos: ContractResponse[]) {
+      mockInvoices.mockResolvedValue([cuota({ confirmed: false })]);
+      mockContracts.mockResolvedValue(contratos);
+      mockConfirmarCuota.mockResolvedValueOnce(cuota({ confirmed: true }));
+      render(<OwnerWorkspace initialView="cobranzas" />);
+      await userEvent.click(await screen.findByRole("button", { name: "Confirmar importe" }));
+      await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Confirmar importe" }));
+      await waitFor(() => expect(mockConfirmarCuota).toHaveBeenCalledWith(1000));
+    }
+
+    it("con los avisos prendidos y el inquilino con correo, le avisa a «tu inquilino»", async () => {
+      await confirmarImporte([{ ...CONTRATO, tenantNotificationsEnabled: true }]);
+      expect(await screen.findByText("Importe confirmado. Le avisamos a tu inquilino que ya puede pagar.")).toBeInTheDocument();
+    });
+
+    it("con los avisos apagados, dice sólo «Importe confirmado.»", async () => {
+      await confirmarImporte([{ ...CONTRATO, tenantNotificationsEnabled: false }]);
+      expect(await screen.findByText("Importe confirmado.")).toBeInTheDocument();
+      expect(screen.queryByText(/Le avisamos/)).not.toBeInTheDocument();
+    });
+
+    it("sin correo del inquilino, dice sólo «Importe confirmado.»", async () => {
+      await confirmarImporte([{ ...CONTRATO, tenantNotificationsEnabled: true, tenant: { ...CONTRATO.tenant, email: null } }]);
+      expect(await screen.findByText("Importe confirmado.")).toBeInTheDocument();
+      expect(screen.queryByText(/Le avisamos/)).not.toBeInTheDocument();
+    });
+
+    it("si el contrato de la cuota no está cargado, dice sólo «Importe confirmado.»", async () => {
+      await confirmarImporte([]);
+      expect(await screen.findByText("Importe confirmado.")).toBeInTheDocument();
+      expect(screen.queryByText(/Le avisamos/)).not.toBeInTheDocument();
+    });
+  });
+
   it("una cuota pagada ofrece el comprobante", async () => {
     conCuotas([cuota({ status: "PAID", payments: [pago()] })]);
     await screen.findByText("Av. Rivadavia 2340, 5.º A");

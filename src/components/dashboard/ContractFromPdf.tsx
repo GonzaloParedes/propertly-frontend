@@ -54,7 +54,6 @@ import { formatearDireccion } from "@/lib/tenant-rows";
 import {
   faltaResponder,
   mesesElegibles,
-  mesesTranscurridos,
   paidThroughDe,
   periodosDelBackend,
   respuestaVigenteDe,
@@ -448,10 +447,9 @@ export default function ContractFromPdf({ onBack, onManual, onClose, onComplete,
     setPagadoHasta("");
     setAvisoCuotas(true);
   }
-  const obligatorios = b ? mesesTranscurridos({ inicioISO: b.inicio, plazoMeses: Number(b.plazo), diaVencimiento: Number(b.dia), hoyISO: hoy }).filter((m) => mesesPorPagar.includes(m)) : [];
 
   const pendientes = lectura && b ? calcularPendientes(lectura, b, decisiones, revisados, sumados) : [];
-  const restantes = pendientes.length + (faltaResponder(respuestaVigente, obligatorios) ? 1 : 0);
+  const restantes = pendientes.length + (faltaResponder(respuestaVigente, mesesPorPagar) ? 1 : 0);
 
   function cambiarDecision(id: ItemId, decision: Decision | null) {
     setDecisiones((previas) => {
@@ -644,7 +642,7 @@ export default function ContractFromPdf({ onBack, onManual, onClose, onComplete,
                 <>
                   <h2 className="owner-pdf-group">Antes de crearlo</h2>
                   <div className="owner-pdf-list">
-                    <article className="owner-pdf-item" data-estado={faltaResponder(respuestaVigente, obligatorios) ? "falta" : "ok"}>
+                    <article className="owner-pdf-item" data-estado={faltaResponder(respuestaVigente, mesesPorPagar) ? "falta" : "ok"}>
                       <PagosTranscurridos
                         meses={mesesPorPagar}
                         value={respuestaVigente}
@@ -655,9 +653,9 @@ export default function ContractFromPdf({ onBack, onManual, onClose, onComplete,
                         frecuenciaMeses={b.metodo === "NONE" ? null : Number(b.frecuencia)}
                         tieneRecargo={hayPunitorios}
                         diaVencimiento={Number(b.dia)}
-                        obligatorio={obligatorios.length > 0}
+                        diasDeGracia={Number(b.otras.punitorios.graceDays) || 0}
                         hoyISO={hoy}
-                        aviso={avisoCuotas ? "La selección ya no está disponible. Elija nuevamente." : null}
+                        aviso={avisoCuotas ? "La selección ya no está disponible. Elegí de nuevo." : null}
                       />
                     </article>
                   </div>

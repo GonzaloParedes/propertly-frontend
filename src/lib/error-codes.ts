@@ -99,7 +99,7 @@ const COPY: Record<string, string> = {
   [ERROR.INVOICE_TOTAL_NEGATIVE]: "El total de la cuota no puede quedar negativo.",
   [ERROR.SCHEMA_CHANGE_OVER_PAID_INVOICE]:
     "Ya hay una cuota paga desde ese mes, así que no se puede programar el cambio ahí.",
-  [ERROR.ELAPSED_INVOICES_DECISION_REQUIRED]: "Hay cuotas anteriores a hoy. Indique hasta qué mes le pagaron.",
+  [ERROR.ELAPSED_INVOICES_DECISION_REQUIRED]: "Hay cuotas anteriores a hoy. Indicá hasta qué mes te pagaron.",
   [ERROR.ELAPSED_PAID_THROUGH_OUT_OF_RANGE]: "Ese mes no corresponde a una cuota anterior a hoy. Elija otro.",
   [ERROR.GUARANTEES_LIMIT_EXCEEDED]: "Un contrato admite hasta tres garantías.",
   [ERROR.GUARANTEE_FIELD_NOT_ALLOWED]: "Hay un dato que no corresponde al tipo de garantía. Revise cada una.",

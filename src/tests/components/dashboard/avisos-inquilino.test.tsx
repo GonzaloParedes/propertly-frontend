@@ -26,9 +26,9 @@ it("bloquea activar sin correo pero permite apagar avisos que estaban activos", 
   expect(onChange).toHaveBeenCalledWith(false);
 });
 
-it("en el detalle del contrato describe sólo los avisos de vencimiento, sin aumentos ni actualizaciones", () => {
+it("en el detalle del contrato dice qué mails controla el interruptor, sin aumentos ni actualizaciones", () => {
   render(<ControlAvisosInquilino enabled={false} onChange={vi.fn()} />);
-  expect(screen.getByText("Avisos de vencimiento de cada cuota. Apagado, no le enviamos ninguno.")).toBeInTheDocument();
+  expect(screen.getByText("Mails al inquilino: cuota confirmada, vencimientos y recargos. Apagado, no le enviamos ninguno.")).toBeInTheDocument();
   expect(screen.queryByText(/actualizaci|aumento/i)).not.toBeInTheDocument();
 });
 
