@@ -103,6 +103,7 @@ import {
   formatearImporte,
   historialDeAumentos,
   proximaActualizacion,
+  textoDeProximaActualizacion,
   vigenciaEnFechas,
 } from "@/lib/contrato-detalle";
 import Counter from "@/components/ui/Counter";
@@ -1837,7 +1838,7 @@ function ContractHeaderActions({ isActive, scheduledContract, successorId, onOpe
 }
 
 function ContractSummaryCard({ contract, nextUpdate, scheduledContract, onOpenContract }: Readonly<{ contract: ContractResponse; nextUpdate: ReturnType<typeof proximaActualizacion>; scheduledContract: ContractResponse | null; onOpenContract: (contractId: number) => void }>) {
-  const nextUpdateRow = nextUpdate ? <div><span><Icon name="trend" /></span><p><b>Próxima actualización</b><small>{nextUpdate.fecha} · {nextUpdate.importe ?? comoSeActualiza(contract)}</small></p></div> : null;
+  const nextUpdateRow = nextUpdate ? <div><span><Icon name="trend" /></span><p><b>Próxima actualización</b><small>{textoDeProximaActualizacion(nextUpdate)}</small></p></div> : null;
   const ayudaIndice = contract.incrementMethod === "INDEX" ? ayudaDeIndice(contract.incrementIndexName) : null;
   const methodRow = ayudaIndice ? <div><span><Icon name="trend" /></span><p><b>Cómo se actualiza</b><small>{comoSeActualiza(contract)}</small><AyudaJerga texto={ayudaIndice} /></p></div> : null;
   const scheduledCallout = scheduledContract ? <div className="owner-empty-callout"><Icon name="calendar" /><div><b>Cambio programado desde {formatearPeriodo(scheduledContract.startDate)}</b><small>{[`Alquiler de ${formatearImporte(scheduledContract.initialRentAmount, scheduledContract.currency)}`, `vence el día ${scheduledContract.dueDay}`, describirActualizacion(scheduledContract).toLowerCase()].join(" · ")}. Hasta entonces rigen las condiciones actuales.</small></div></div> : null;

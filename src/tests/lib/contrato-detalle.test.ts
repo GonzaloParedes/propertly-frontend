@@ -5,6 +5,7 @@ import {
   formatearImporte,
   historialDeAumentos,
   proximaActualizacion,
+  textoDeProximaActualizacion,
   vigenciaEnFechas,
 } from "@/lib/contrato-detalle";
 import type { ContractResponse } from "@/lib/backend-types";
@@ -91,6 +92,20 @@ describe("proximaActualizacion", () => {
 
   it("sin fecha no hay hito que mostrar", () => {
     expect(proximaActualizacion(CONTRATO)).toBeNull();
+  });
+
+  it("sin importe dice «A definir», no la frase de frecuencia", () => {
+    const r = proximaActualizacion({ ...CONTRATO, nextIncrementDate: "2026-11-01" });
+    expect(textoDeProximaActualizacion(r!)).toBe("01/11/2026 · A definir");
+  });
+
+  it("con importe muestra fecha e importe", () => {
+    const r = proximaActualizacion({
+      ...CONTRATO,
+      nextIncrementDate: "2026-11-01",
+      nextIncrementRent: 517000,
+    });
+    expect(textoDeProximaActualizacion(r!)).toBe("01/11/2026 · $ 517.000");
   });
 });
 

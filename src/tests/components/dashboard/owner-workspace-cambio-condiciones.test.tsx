@@ -274,4 +274,18 @@ describe("ayudas de ICL e IPC al cambiar condiciones (ALQ-273)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Sin ajuste" }));
     expect(screen.queryByText(ipc)).not.toBeInTheDocument();
   });
+
+  it("al elegir ICL, scrollea la ayuda para que no quede detrás del pie", async () => {
+    const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView");
+    try {
+      await abrir(contrato());
+      await userEvent.click(screen.getByRole("button", { name: "Cambiar condiciones" }));
+      scrollIntoView.mockClear();
+      await userEvent.click(screen.getByRole("button", { name: "Según el ICL" }));
+      expect(screen.getByText("Índice del BCRA que ajusta los alquileres según inflación y salarios")).toBeVisible();
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
+    } finally {
+      scrollIntoView.mockRestore();
+    }
+  });
 });

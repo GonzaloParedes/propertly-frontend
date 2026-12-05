@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import Counter from "@/components/ui/Counter";
 import { AyudaJerga } from "@/components/ui/AyudaJerga";
 import { Spinner } from "@/components/ui/Spinner";
@@ -83,6 +83,14 @@ export default function CambioCondicionesForm({
   const [intento, setIntento] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const ayudaRef = useRef<HTMLElement>(null);
+
+  // Al elegir ICL o IPC la ayuda aparece al pie del body; en 390 px queda detrás
+  // del pie fijo si no se scrollea. `nearest` no mueve nada si ya está a la vista.
+  useLayoutEffect(() => {
+    if (c.metodo !== "ICL" && c.metodo !== "IPC") return;
+    ayudaRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [c.metodo]);
 
   const errores = validarCondiciones(c, meses);
   const hayErrores = Object.keys(errores).length > 0;
@@ -182,7 +190,7 @@ export default function CambioCondicionesForm({
             onClick={() => cambiar({ metodo: valor })}>{texto}</button>
         ))}
       </div>
-      {(c.metodo === "ICL" || c.metodo === "IPC") && <AyudaJerga termino={c.metodo} />}
+      {(c.metodo === "ICL" || c.metodo === "IPC") && <AyudaJerga termino={c.metodo} ref={ayudaRef} />}
       {c.metodo === "FIXED_PERCENTAGE" && <>
         <label className="owner-wizard-field owner-dialog-percent">
           <span>Porcentaje de aumento</span>

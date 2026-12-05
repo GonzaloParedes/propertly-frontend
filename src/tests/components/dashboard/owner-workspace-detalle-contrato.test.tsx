@@ -168,9 +168,10 @@ describe("próxima actualización", () => {
     expect(screen.getByText("01/11/2026 · $ 517.000")).toBeInTheDocument();
   });
 
-  it("sin importe muestra cómo se actualiza, sin inventar el monto", async () => {
+  it("sin importe dice «A definir», sin inventar el monto ni repetir cómo se actualiza", async () => {
     await abrir(contrato({ nextIncrementDate: "2026-11-01" }));
-    expect(screen.getByText("01/11/2026 · Sube 8 % cada 3 meses")).toBeInTheDocument();
+    expect(screen.getByText("01/11/2026 · A definir")).toBeInTheDocument();
+    expect(screen.queryByText("01/11/2026 · Sube 8 % cada 3 meses")).not.toBeInTheDocument();
   });
 
   it("sin fecha, el hito no aparece", async () => {
@@ -498,6 +499,19 @@ describe("ayudas de ICL e IPC (ALQ-273)", () => {
     await abrir(contrato({ incrementMethod: "INDEX", incrementIndexName: "IPC", incrementFrequencyMonths: 3, incrementValue: undefined }));
     expect(screen.getByText(IPC)).toBeVisible();
     expect(screen.queryByText(ICL)).not.toBeInTheDocument();
+  });
+
+  it("con IPC y sin importe, «Próxima actualización» no repite la frase de frecuencia", async () => {
+    await abrir(contrato({
+      incrementMethod: "INDEX",
+      incrementIndexName: "IPC",
+      incrementFrequencyMonths: 3,
+      incrementValue: undefined,
+      nextIncrementDate: "2026-11-01",
+    }));
+    expect(screen.getByText("01/11/2026 · A definir")).toBeVisible();
+    expect(screen.getByText("Ajusta por IPC cada 3 meses")).toBeVisible();
+    expect(screen.queryByText("01/11/2026 · Ajusta por IPC cada 3 meses")).not.toBeInTheDocument();
   });
 
   it("porcentaje fijo y sin ajuste no muestran ayuda de índice", async () => {

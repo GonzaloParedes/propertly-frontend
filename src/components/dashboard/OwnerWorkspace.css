@@ -491,6 +491,7 @@
 
 /* Diálogos: cabecera y pie fijos, el cuerpo scrollea. El pie existía en el
    markup pero sin estilos, y los campos usaban la escala grande del wizard. */
+.owner-dialog__body{scroll-padding-bottom:var(--esp-16)}
 .owner-dialog__foot{display:flex;flex:none;align-items:center;justify-content:flex-end;gap:var(--esp-10);padding:var(--esp-14) var(--esp-26);box-shadow:inset 0 1px 0 var(--divisor);background:var(--elev)}
 .owner-dialog__foot .owner-button{min-height:48px}
 .owner-dialog__body>p+.owner-wizard-field,.owner-dialog__body>p+.owner-wizard-stack{margin-top:var(--esp-16)}
@@ -938,7 +939,7 @@
 .owner-ayuda{display:block;margin-top:4px;color:var(--gris);font-size:14px;font-weight:400;line-height:1.4;overflow-wrap:anywhere}
 .owner-page-head .owner-ayuda{margin-top:4px}
 .owner-atencion .owner-ayuda{margin-top:4px}
-.owner-wizard-chips + .owner-ayuda{margin-top:var(--esp-12)}
+.owner-wizard-chips + .owner-ayuda{margin-top:var(--esp-12);scroll-margin-bottom:var(--esp-16)}
 .owner-menu__item:focus-visible{outline-offset:-3px}
 .owner-menu__item:disabled{opacity:.55;cursor:default}
 .owner-menu__item:disabled:hover{background:transparent}

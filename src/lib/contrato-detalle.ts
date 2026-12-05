@@ -55,6 +55,15 @@ export function proximaActualizacion(contract: ContractResponse): ProximaActuali
   };
 }
 
+/**
+ * Texto de la fila «Próxima actualización». Sin importe (el índice todavía no
+ * se publicó) dice «A definir», igual que en Inicio: no se repite la frase de
+ * frecuencia, que ya está en «Cómo se actualiza».
+ */
+export function textoDeProximaActualizacion({ fecha, importe }: ProximaActualizacion): string {
+  return `${fecha} · ${importe ?? "A definir"}`;
+}
+
 /** «Sube 8 % cada 3 meses», «Ajusta por ICL cada 6 meses». */
 export function comoSeActualiza(contract: ContractResponse): string {
   if (contract.incrementMethod === "NONE") return "Sin ajuste: el monto queda fijo";
