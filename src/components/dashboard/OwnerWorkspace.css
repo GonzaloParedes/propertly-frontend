@@ -1437,6 +1437,9 @@
 .owner-pago__retorno{display:grid;justify-items:start;gap:var(--esp-14);max-width:640px}
 .owner-pago__retorno .owner-wizard-alert{margin-top:0}
 
+/* Las acciones del aviso de cambio programado (ALQ-37): van bajo el texto, no al costado, para que el aviso apile igual en móvil. */
+.owner-callout__actions{margin-top:var(--esp-12)}
+
 /* ALQ-271: barra inferior y objetivos de 44 px.
    En escritorio la barra no ocupa lugar. El alto vive en una variable para
    que el contenido, los toasts y lo que esté fijo abajo la despejen. */

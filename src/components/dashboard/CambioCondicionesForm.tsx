@@ -5,51 +5,22 @@ import Counter from "@/components/ui/Counter";
 import { AyudaJerga } from "@/components/ui/AyudaJerga";
 import { Spinner } from "@/components/ui/Spinner";
 import { AlquiaBackendClient } from "@/lib/backend-client";
-import { ApiError, AuthExpiredError } from "@/lib/api";
-import { ERROR } from "@/lib/error-codes";
 import type { ContractResponse } from "@/lib/backend-types";
 import {
   armarPedido,
   condicionesDelProgramado,
   condicionesIniciales,
+  esCambioYaNoProgramado,
+  leerAlquilerDelCampo,
+  mensajeDeErrorDelCambio,
   mesesElegibles,
+  mostrarAlquilerEnElCampo,
   resumenDeCondiciones,
   validarCondiciones,
   type CondicionesNuevas,
   type MetodoActualizacion,
 } from "@/lib/cambio-condiciones";
 import { formatearPeriodo, simboloDe } from "@/lib/formato";
-
-/**
- * El backend distingue cada rechazo con un `type` estable (RFC 9457). Los que el
- * formulario no puede prevenir —una cuota ya paga, un cambio que otra pestaña
- * programó antes— llegan como 409 y se dicen acá; las validaciones de fecha (400)
- * y cualquier otro 400 son casos que el selector de meses ya evita y caen en el
- * mensaje general.
- */
-function mensajeDeError(err: unknown): string {
-  if (err instanceof AuthExpiredError) return "Su sesión expiró. Vuelva a iniciar sesión.";
-  if (err instanceof ApiError) {
-    if (err.type === ERROR.SCHEMA_CHANGE_OVER_PAID_INVOICE) {
-      return "Hay una cuota ya paga desde ese mes. Elija un mes posterior a la última cuota cobrada.";
-    }
-    if (err.type === ERROR.CONTRACT_ALREADY_HAS_SUCCESSOR) {
-      return "Este contrato ya tiene un cambio programado.";
-    }
-    if (err.type === ERROR.SCHEDULED_SCHEMA_CHANGE_NOT_FOUND) {
-      return "Este contrato ya no tiene un cambio programado. Cierre y vuelva a abrirlo.";
-    }
-    if (
-      err.type === ERROR.EFFECTIVE_FROM_NOT_FIRST_OF_MONTH ||
-      err.type === ERROR.EFFECTIVE_FROM_NOT_FUTURE ||
-      err.type === ERROR.EFFECTIVE_FROM_OUTSIDE_TERM ||
-      err.status === 400
-    ) {
-      return "El cambio no se pudo programar con esos datos. Revise el mes y las condiciones.";
-    }
-  }
-  return "No pudimos programar el cambio. Inténtelo de nuevo más tarde.";
-}
 
 const METODOS: [MetodoActualizacion, string][] = [
   ["FIXED_PERCENTAGE", "Porcentaje fijo"],
@@ -61,7 +32,9 @@ const METODOS: [MetodoActualizacion, string][] = [
 /**
  * Con `programado` (el sucesor en SCHEDULED) el formulario edita ese cambio en
  * vez de programar uno nuevo (ALQ-221): parte de sus condiciones y las reemplaza
- * con PUT, sin crear otro sucesor.
+ * con PUT, sin crear otro sucesor. El pedido nombra ese cambio (`programado.id`):
+ * si otra pestaña lo canceló o lo reemplazó, el backend lo rechaza y el
+ * formulario avisa con `onSinProgramado` en vez de mostrar el error acá (ALQ-37).
  */
 export default function CambioCondicionesForm({
   contrato,
@@ -69,12 +42,14 @@ export default function CambioCondicionesForm({
   hoyISO,
   onCancelar,
   onProgramado,
+  onSinProgramado,
 }: Readonly<{
   contrato: ContractResponse;
   programado?: ContractResponse | null;
   hoyISO: string;
   onCancelar: () => void;
-  onProgramado: (mes: string) => void;
+  onProgramado: (mes: string, editado: boolean) => void;
+  onSinProgramado: () => void;
 }>) {
   const meses = mesesElegibles(contrato, hoyISO);
   const [c, setC] = useState<CondicionesNuevas>(() =>
@@ -123,13 +98,17 @@ export default function CambioCondicionesForm({
     setGuardando(true);
     try {
       if (programado) {
-        await AlquiaBackendClient.contracts.rescheduleSchemaChange(contrato.id, armarPedido(c));
+        await AlquiaBackendClient.contracts.rescheduleSchemaChange(contrato.id, armarPedido(c), programado.id);
       } else {
         await AlquiaBackendClient.contracts.scheduleSchemaChange(contrato.id, armarPedido(c));
       }
-      onProgramado(c.mes);
+      onProgramado(c.mes, programado !== null);
     } catch (err) {
-      setError(mensajeDeError(err));
+      if (programado && esCambioYaNoProgramado(err)) {
+        onSinProgramado();
+        return;
+      }
+      setError(mensajeDeErrorDelCambio(err, programado ? "editar" : "programar"));
       setRevisando(false);
       setGuardando(false);
     }
@@ -172,9 +151,9 @@ export default function CambioCondicionesForm({
           <span>Nuevo alquiler por mes</span>
           <div className="owner-dialog-money">
             <i aria-hidden="true">{simboloDe(contrato.currency)}</i>
-            <input inputMode="numeric" aria-label="Nuevo alquiler mensual"
-              value={c.alquiler ? Number(c.alquiler).toLocaleString("es-AR") : ""}
-              onChange={(e) => cambiar({ alquiler: e.target.value.replace(/\D/g, "") })} />
+            <input inputMode="decimal" aria-label="Nuevo alquiler mensual"
+              value={mostrarAlquilerEnElCampo(c.alquiler)}
+              onChange={(e) => cambiar({ alquiler: leerAlquilerDelCampo(e.target.value) })} />
           </div>
         </label>
         {campoError("alquiler")}

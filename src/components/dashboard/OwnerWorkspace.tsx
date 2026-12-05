@@ -80,7 +80,7 @@ import {
   type FilaPropiedad,
 } from "@/lib/propiedades";
 import { CATEGORIAS, etiquetaCategoria } from "@/lib/propiedad";
-import { formatearDireccion, formatearFecha, formatearMonto, formatearPeriodo, formatearTotales, simboloDe } from "@/lib/formato";
+import { formatearDireccion, formatearFecha, formatearMonto, formatearPeriodo, formatearTotales, hoyEnArgentina, simboloDe } from "@/lib/formato";
 import {
   avisosPendientes,
   contratosVigentes,
@@ -127,6 +127,7 @@ import { usePaymentEvents, type EventoDePago } from "@/hooks/usePaymentEvents";
 import { useCambioDeDia } from "@/hooks/useCambioDeDia";
 import { ERROR, copyDeError } from "@/lib/error-codes";
 import CambioCondicionesForm from "@/components/dashboard/CambioCondicionesForm";
+import { CAMBIO_YA_NO_PROGRAMADO, esCambioYaNoProgramado, mensajeDeErrorDelCambio, mesDelCambio, programadoEditable } from "@/lib/cambio-condiciones";
 import { useAuth } from "@/context/auth-context";
 import { useTheme } from "@/context/theme-context";
 import { AlertaDeError } from "@/components/dashboard/ReportarProblema";
@@ -1788,6 +1789,7 @@ type ContractDetailProps = Readonly<{
   onBack: () => void;
   onOpenContract: (contractId: number) => void;
   onOpenConditions: () => void;
+  onCancelScheduled: () => void;
   onBeginTermination: () => void;
   onCopyDemoLink: () => void;
   onCopyPaymentLink: (contractId: number) => void | Promise<unknown>;
@@ -1828,20 +1830,23 @@ function DemoContractDetail({ demoContract, onBack, onCopyDemoLink }: Readonly<{
   return <><ContractBreadcrumb name={demoContract.property.address} onBack={onBack} /><header className="owner-page-head"><div><h1>{demoContract.property.address}</h1><p>Contrato con {demoContract.property.tenant} · vigente hasta el {demoContract.end}</p></div><div className="owner-page-head__action"><Button tone="danger">Finalizar contrato</Button></div></header><section className="owner-detail-grid owner-detail-grid--even"><div className="owner-card"><div className="owner-card__top"><div><p className="owner-eyebrow">ALQUILER ACTUAL</p><strong className="owner-detail-money">{demoContract.property.rent}</strong><small>por mes · vence el día 1</small></div><Status>{demoContract.property.state}</Status></div><div className="owner-timeline"><div><span><Icon name="calendar" /></span><p><b>Inicio del contrato</b><small>01/03/2025</small></p></div><div><span><Icon name="trend" /></span><p><b>Próxima actualización</b><small>01/09/2026 · {demoContract.increment}</small>{ayudaDemo && <AyudaJerga texto={ayudaDemo} />}</p></div><div><span><Icon name="calendar" /></span><p><b>Fin previsto</b><small>{demoContract.end}</small></p></div></div></div><div className="owner-card"><h2>Inquilino y acceso de pago</h2><div className="owner-tenant-card"><span className="owner-row__icon"><Icon name="users" /></span><div><b>{demoContract.property.tenant}</b></div></div><div className="owner-link-box"><div><Icon name="link" /><span><b>Enlace para comprobantes</b></span></div><Button tone="secondary" small onClick={onCopyDemoLink}><Icon name="copy" size={16} />Copiar enlace</Button></div><ControlAvisosInquilino enabled={avisos} onChange={async (value) => { setAvisos(value); }} /></div><div className="owner-card"><h2>Documento firmado</h2>{document}</div></section></>;
 }
 
-function ContractHeaderActions({ isActive, scheduledContract, successorId, onOpenConditions, onBeginTermination }: Readonly<{ isActive: boolean; scheduledContract: ContractResponse | null; successorId: number | null; onOpenConditions: () => void; onBeginTermination: () => void }>) {
+function ContractHeaderActions({ isActive, successorId, onOpenConditions, onBeginTermination }: Readonly<{ isActive: boolean; successorId: number | null; onOpenConditions: () => void; onBeginTermination: () => void }>) {
   if (!isActive) return null;
-  // Con un cambio ya programado se edita ese mismo cambio (ALQ-221); mientras el sucesor carga no se ofrece nada.
-  let conditionsAction: React.ReactNode = null;
-  if (scheduledContract) conditionsAction = <Button tone="secondary" onClick={onOpenConditions}>Editar cambio programado</Button>;
-  else if (successorId === null) conditionsAction = <Button tone="secondary" onClick={onOpenConditions}>Cambiar condiciones</Button>;
+  // Con un cambio programado las acciones sobre él viven en su aviso (ALQ-37); el
+  // encabezado sólo ofrece programar uno nuevo cuando no hay sucesor.
+  const conditionsAction = successorId === null ? <Button tone="secondary" onClick={onOpenConditions}>Cambiar condiciones</Button> : null;
   return <div className="owner-page-head__action">{conditionsAction}<Button tone="danger" onClick={onBeginTermination}>Finalizar contrato</Button></div>;
 }
 
-function ContractSummaryCard({ contract, nextUpdate, scheduledContract, onOpenContract }: Readonly<{ contract: ContractResponse; nextUpdate: ReturnType<typeof proximaActualizacion>; scheduledContract: ContractResponse | null; onOpenContract: (contractId: number) => void }>) {
+function ScheduledChangeActions({ onEdit, onCancel }: Readonly<{ onEdit: () => void; onCancel: () => void }>) {
+  return <div className="owner-link-actions owner-callout__actions"><Button tone="secondary" small onClick={onEdit}>Editar</Button><Button tone="secondary" small onClick={onCancel}>Cancelar cambio</Button></div>;
+}
+
+function ContractSummaryCard({ contract, nextUpdate, scheduledContract, onOpenContract, onEditScheduled, onCancelScheduled }: Readonly<{ contract: ContractResponse; nextUpdate: ReturnType<typeof proximaActualizacion>; scheduledContract: ContractResponse | null; onOpenContract: (contractId: number) => void; onEditScheduled: () => void; onCancelScheduled: () => void }>) {
   const nextUpdateRow = nextUpdate ? <div><span><Icon name="trend" /></span><p><b>Próxima actualización</b><small>{textoDeProximaActualizacion(nextUpdate)}</small></p></div> : null;
   const ayudaIndice = contract.incrementMethod === "INDEX" ? ayudaDeIndice(contract.incrementIndexName) : null;
   const methodRow = contract.incrementMethod !== "NONE" ? <div><span><Icon name="trend" /></span><p><b>Cómo se actualiza</b><small>{comoSeActualiza(contract)}</small>{ayudaIndice && <AyudaJerga texto={ayudaIndice} />}</p></div> : null;
-  const scheduledCallout = scheduledContract ? <div className="owner-empty-callout"><Icon name="calendar" /><div><b>Cambio programado desde {formatearPeriodo(scheduledContract.startDate)}</b><small>{[`Alquiler de ${formatearImporte(scheduledContract.initialRentAmount, scheduledContract.currency)}`, `vence el día ${scheduledContract.dueDay}`, describirActualizacion(scheduledContract).toLowerCase()].join(" · ")}. Hasta entonces rigen las condiciones actuales.</small></div></div> : null;
+  const scheduledCallout = scheduledContract ? <div className="owner-empty-callout"><Icon name="calendar" /><div><b>Cambio programado desde {formatearPeriodo(scheduledContract.startDate)}</b><small>{[`Alquiler de ${formatearImporte(scheduledContract.initialRentAmount, scheduledContract.currency)}`, `vence el día ${scheduledContract.dueDay}`, describirActualizacion(scheduledContract).toLowerCase()].join(" · ")}. Hasta entonces rigen las condiciones actuales.</small>{programadoEditable(scheduledContract, hoyEnArgentina()) && <ScheduledChangeActions onEdit={onEditScheduled} onCancel={onCancelScheduled} />}</div></div> : null;
   const successorCallout = contract.status === "SUPERSEDED" && contract.successorContractId ? <button type="button" className="owner-contract-callout" onClick={() => onOpenContract(contract.successorContractId!)}><span><Icon name="file" /></span><div><b>Este contrato fue reemplazado</b><small>Un cambio de condiciones lo sucedió. Ver el contrato vigente.</small></div><Icon name="arrow" /></button> : null;
   const endLabel = contract.actualEndDate ? "Terminó el" : "Fin previsto";
   return <div className="owner-card"><div className="owner-card__top"><div><p className="owner-eyebrow">ALQUILER ACTUAL</p><strong className="owner-detail-money">{formatearImporte(contract.currentRent, contract.currency)}</strong><small>por mes · vence el día {contract.dueDay}</small></div><Status>{estadoDeContrato(contract, new Date().toISOString().slice(0, 10))}</Status></div><div className="owner-timeline"><div><span><Icon name="calendar" /></span><p><b>Inicio del contrato</b><small>{formatearFecha(contract.startDate)}</small></p></div>{nextUpdateRow}{methodRow}<div><span><Icon name="calendar" /></span><p><b>{endLabel}</b><small>{formatearFecha(contract.actualEndDate ?? contract.endDate)}</small></p></div></div>{scheduledCallout}{successorCallout}</div>;
@@ -1878,6 +1883,7 @@ function ContractDetail({
   onBack,
   onOpenContract,
   onOpenConditions,
+  onCancelScheduled,
   onBeginTermination,
   onCopyDemoLink,
   onCopyPaymentLink,
@@ -1908,10 +1914,10 @@ function ContractDetail({
 
   return <>
     <ContractBreadcrumb name={address} onBack={onBack} />
-    <header className="owner-page-head"><div><h1>{address}</h1><p>Contrato con {tenantName} · {vigenciaEnFechas(contract)}</p></div><ContractHeaderActions isActive={isActive} scheduledContract={scheduledContract} successorId={successorId} onOpenConditions={onOpenConditions} onBeginTermination={onBeginTermination} /></header>
+    <header className="owner-page-head"><div><h1>{address}</h1><p>Contrato con {tenantName} · {vigenciaEnFechas(contract)}</p></div><ContractHeaderActions isActive={isActive} successorId={successorId} onOpenConditions={onOpenConditions} onBeginTermination={onBeginTermination} /></header>
     {unconfirmedInvoices.length > 0 && <UnconfirmedInvoicesCard invoices={unconfirmedInvoices} onConfirm={onConfirmInvoice} />}
     <section className="owner-detail-grid">
-      <ContractSummaryCard contract={contract} nextUpdate={nextUpdate} scheduledContract={scheduledContract} onOpenContract={onOpenContract} />
+      <ContractSummaryCard contract={contract} nextUpdate={nextUpdate} scheduledContract={scheduledContract} onOpenContract={onOpenContract} onEditScheduled={onOpenConditions} onCancelScheduled={onCancelScheduled} />
       <ContractAccessCard contract={contract} onCopyPaymentLink={onCopyPaymentLink} onResendPaymentLink={onResendPaymentLink} onSetTenantNotifications={onSetTenantNotifications} />
       <ContractDocumentCard contract={contract} onDownloadDocument={onDownloadDocument} onRemoveDocument={onRemoveDocument} onAttachDocument={onAttachDocument} />
       {conditions.length > 0 && <div className="owner-card"><h2>Condiciones pactadas</h2><dl className="owner-definition">{conditions.map((condition) => <div key={condition.etiqueta}><dt>{condition.etiqueta}</dt><dd>{condition.valor}</dd></div>)}</dl></div>}
@@ -2224,9 +2230,9 @@ function ArchivePropertyDialog({ property, error, isBusy, onClose, onArchive }: 
   return <Dialog title="Eliminar esta propiedad" onClose={onClose}><div className="owner-dialog__body"><p><b>{property.direccion}</b> va a ser eliminada de la lista de propiedades. Su historia —contratos, cuotas y pagos— se conserva como registro.</p>{error && <AlertaDeError mensaje={error} />}</div><div className="owner-dialog__foot"><Button tone="quiet" onClick={onClose} disabled={isBusy}>Cancelar</Button><Button tone="danger" busy={isBusy} onClick={onArchive}>{buttonLabel}</Button></div></Dialog>;
 }
 
-function TerminateContractDialog({ endDate, error, isBusy, onClose, onEndDateChange, onTerminate }: Readonly<{ endDate: string; error: string | null; isBusy: boolean; onClose: () => void; onEndDateChange: (date: string) => void; onTerminate: () => void }>) {
+function TerminateContractDialog({ scheduledMonth, endDate, error, isBusy, onClose, onEndDateChange, onTerminate }: Readonly<{ scheduledMonth: string | null; endDate: string; error: string | null; isBusy: boolean; onClose: () => void; onEndDateChange: (date: string) => void; onTerminate: () => void }>) {
   const buttonLabel = isBusy ? "Finalizando…" : "Finalizar contrato";
-  return <Dialog title="Finalizar este contrato" onClose={onClose}><div className="owner-dialog__body"><p>El contrato queda terminado desde la fecha que indique. <b>Las cuotas posteriores que todavía no estén pagas se eliminan</b>; las ya cobradas y su historial se conservan.</p><label className="owner-wizard-field owner-wizard-field--medium"><span className="owner-wizard-label">FECHA DE TERMINACIÓN</span><input type="date" value={endDate} onChange={(event) => onEndDateChange(event.target.value)} /></label>{error && <AlertaDeError mensaje={error} />}</div><div className="owner-dialog__foot"><Button tone="quiet" onClick={onClose} disabled={isBusy}>Cancelar</Button><Button tone="danger" busy={isBusy} disabled={!endDate} onClick={onTerminate}>{buttonLabel}</Button></div></Dialog>;
+  return <Dialog title="Finalizar este contrato" onClose={onClose}><div className="owner-dialog__body"><p>El contrato queda terminado desde la fecha que indique. <b>Las cuotas posteriores que todavía no estén pagas se eliminan</b>; las ya cobradas y su historial se conservan.</p>{scheduledMonth && <p>El cambio de condiciones programado desde {scheduledMonth} también se descarta.</p>}<label className="owner-wizard-field owner-wizard-field--medium"><span className="owner-wizard-label">FECHA DE TERMINACIÓN</span><input type="date" value={endDate} onChange={(event) => onEndDateChange(event.target.value)} /></label>{error && <AlertaDeError mensaje={error} />}</div><div className="owner-dialog__foot"><Button tone="quiet" onClick={onClose} disabled={isBusy}>Cancelar</Button><Button tone="danger" busy={isBusy} disabled={!endDate} onClick={onTerminate}>{buttonLabel}</Button></div></Dialog>;
 }
 
 function PaymentReviewDialog({ row, error, isBusy, onClose, onViewReceipt, onRejectPayment, onConfirmPayment }: Readonly<{ row: FilaCobranza; error: string | null; isBusy: boolean; onClose: () => void; onViewReceipt: (paymentId: number) => void | Promise<unknown>; onRejectPayment: (paymentId: number) => Promise<void>; onConfirmPayment: (paymentId: number) => Promise<void> }>) {
@@ -2419,6 +2425,9 @@ type WorkspaceDialogState = {
   paymentFile: File | null;
   conditionsOpen: boolean;
   scheduledContract: ContractResponse | null;
+  cancelingScheduled: boolean;
+  cancelScheduledError: string | null;
+  cancelScheduledBusy: boolean;
   adjustmentError: string | null;
   settingsError: string | null;
   contractError: string | null;
@@ -2471,20 +2480,28 @@ type WorkspaceDialogActions = {
   setPaymentFile: (file: File | null) => void;
   registerPayment: (invoiceId: number, file: File | null) => void;
   closeConditions: () => void;
-  conditionsProgrammed: (month: string) => void;
+  conditionsProgrammed: (month: string, edited: boolean) => void;
+  scheduledChangeGone: () => void;
+  closeScheduledCancellation: () => void;
+  cancelScheduledChange: (contractId: number, scheduledId: number) => void;
 };
 
-function ContractConditionsDialog({ isOpen, contract, scheduledContract, onClose, onProgrammed }: Readonly<{
+function ContractConditionsDialog({ isOpen, contract, scheduledContract, onClose, onProgrammed, onNoLongerScheduled }: Readonly<{
   isOpen: boolean;
   contract: ContractResponse | null;
   scheduledContract: ContractResponse | null;
   onClose: () => void;
-  onProgrammed: (month: string) => void;
+  onProgrammed: (month: string, edited: boolean) => void;
+  onNoLongerScheduled: () => void;
 }>) {
   if (!isOpen || !contract) return null;
   return <Dialog title={scheduledContract ? "Editar cambio programado" : "Cambiar condiciones"} onClose={onClose}>
-    <CambioCondicionesForm contrato={contract} programado={scheduledContract} hoyISO={new Date().toISOString().slice(0, 10)} onCancelar={onClose} onProgramado={onProgrammed} />
+    <CambioCondicionesForm contrato={contract} programado={scheduledContract} hoyISO={hoyEnArgentina()} onCancelar={onClose} onProgramado={onProgrammed} onSinProgramado={onNoLongerScheduled} />
   </Dialog>;
+}
+
+function CancelScheduledChangeDialog({ error, isBusy, onClose, onConfirm }: Readonly<{ error: string | null; isBusy: boolean; onClose: () => void; onConfirm: () => void }>) {
+  return <Dialog title="Cancelar el cambio programado" onClose={onClose}><div className="owner-dialog__body"><p>El contrato sigue con sus condiciones actuales. Si más adelante quiere cambiarlas, puede programar un cambio nuevo.</p>{error && <AlertaDeError mensaje={error} />}</div><div className="owner-dialog__foot"><Button tone="quiet" onClick={onClose} disabled={isBusy}>Volver</Button><Button tone="danger" busy={isBusy} onClick={onConfirm}>{isBusy ? "Cancelando…" : "Cancelar cambio"}</Button></div></Dialog>;
 }
 
 function WorkspaceDialogs({ state, actions }: Readonly<{ state: WorkspaceDialogState; actions: WorkspaceDialogActions }>) {
@@ -2498,14 +2515,15 @@ function WorkspaceDialogs({ state, actions }: Readonly<{ state: WorkspaceDialogS
     {state.archivingTenant && <ArchiveTenantDialog tenant={state.archivingTenant} error={state.settingsError} isBusy={state.settingsBusy} onClose={actions.closeTenantArchive} onArchive={() => actions.archiveTenant(state.archivingTenant!)} />}
     {state.reminderSettings && <ReminderSettingsDialog settings={state.reminderSettings} error={state.settingsError} isBusy={state.settingsBusy} onClose={actions.closeReminders} onChange={actions.setReminders} onSave={() => actions.saveReminders(state.reminderSettings!)} />}
     {state.editingAccount && <AccountEditDialog account={state.editingAccount} email={state.accountEmail} error={state.settingsError} isBusy={state.settingsBusy} isValid={accountIsValid} onClose={actions.closeAccount} onChange={actions.setAccount} onSave={() => actions.saveAccount(state.editingAccount!)} />}
-    {state.finishingContract && state.contract && <TerminateContractDialog endDate={state.endDate} error={state.contractError} isBusy={state.contractBusy} onClose={actions.closeTermination} onEndDateChange={actions.setEndDate} onTerminate={() => actions.terminateContract(state.contract!.id)} />}
+    {state.finishingContract && state.contract && <TerminateContractDialog scheduledMonth={state.scheduledContract ? mesDelCambio(state.scheduledContract.startDate, hoyEnArgentina()) : null} endDate={state.endDate} error={state.contractError} isBusy={state.contractBusy} onClose={actions.closeTermination} onEndDateChange={actions.setEndDate} onTerminate={() => actions.terminateContract(state.contract!.id)} />}
     {state.editingProperty && state.editingPropertyId !== null && <PropertyEditDialog property={state.editingProperty} error={state.settingsError} isBusy={state.settingsBusy} isValid={propertyIsValid} onClose={actions.closePropertyEditor} onChange={actions.setProperty} onSave={() => actions.saveProperty(state.editingPropertyId!, state.editingProperty!)} />}
     {state.archivingProperty && <ArchivePropertyDialog property={state.archivingProperty} error={state.archiveError} isBusy={state.archiveBusy} onClose={actions.closePropertyArchive} onArchive={() => actions.archiveProperty(state.archivingProperty!)} />}
     {state.reviewingPayment && <PaymentReviewDialog row={state.reviewingPayment} error={state.adjustmentError} isBusy={state.actionBusy} onClose={actions.closePaymentReview} onViewReceipt={actions.viewReceipt} onRejectPayment={actions.rejectPayment} onConfirmPayment={actions.confirmPayment} />}
     {state.confirmingInvoice && <InvoiceConfirmationDialog row={state.confirmingInvoice} error={state.adjustmentError} isBusy={state.actionBusy} onClose={actions.closeInvoiceConfirmation} onConfirm={actions.confirmInvoice} />}
     {state.lateFeeRow && <LateFeeDialog row={state.lateFeeRow} onClose={actions.closeLateFee} onChanged={actions.lateFeeChanged} />}
     {state.registeringPayment && !state.lateFeeRow && <PaymentRegistrationDialog row={state.registeringPayment} onChangeLateFee={actions.openLateFee} file={state.paymentFile} error={state.adjustmentError} isBusy={state.actionBusy} onClose={actions.closePaymentRegistration} onFileChange={actions.setPaymentFile} onRegister={(file) => actions.registerPayment(state.registeringPayment!.invoiceId, file)} />}
-    <ContractConditionsDialog isOpen={state.conditionsOpen} contract={state.contract} scheduledContract={state.scheduledContract} onClose={actions.closeConditions} onProgrammed={actions.conditionsProgrammed} />
+    <ContractConditionsDialog isOpen={state.conditionsOpen} contract={state.contract} scheduledContract={state.scheduledContract} onClose={actions.closeConditions} onProgrammed={actions.conditionsProgrammed} onNoLongerScheduled={actions.scheduledChangeGone} />
+    {state.cancelingScheduled && state.contract && state.scheduledContract && <CancelScheduledChangeDialog error={state.cancelScheduledError} isBusy={state.cancelScheduledBusy} onClose={actions.closeScheduledCancellation} onConfirm={() => actions.cancelScheduledChange(state.contract!.id, state.scheduledContract!.id)} />}
   </>;
 }
 
@@ -2542,6 +2560,9 @@ export default function OwnerWorkspace({ initialView, activeView, onNavigate, to
   const [limite, setLimite] = useState<{ datos: DatosDelLimite; origen: "antes" | "alFinal"; propertyId?: number } | null>(null);
   const [selected, setSelected] = useState("rivadavia");
   const [conditionsOpen, setConditionsOpen] = useState(false);
+  const [cancelandoProgramado, setCancelandoProgramado] = useState(false);
+  const [errorCancelarProgramado, setErrorCancelarProgramado] = useState<string | null>(null);
+  const [guardandoCancelarProgramado, setGuardandoCancelarProgramado] = useState(false);
   // El cambio programado del contrato abierto: el sucesor en SCHEDULED, o null.
   const [cargaProgramado, setCargaProgramado] = useState<{ de: number; contrato: ContractResponse } | null>(null);
   const [query, setQuery] = useState("");
@@ -3242,6 +3263,31 @@ export default function OwnerWorkspace({ initialView, activeView, onNavigate, to
     }
   }
 
+  // El cambio ya no está programado (entró en vigencia o se canceló desde otra pestaña): se cierra el
+  // diálogo, se vuelve a leer el detalle para mostrar el estado real y se explica por qué.
+  function cambioProgramadoYaNoEsta() {
+    setConditionsOpen(false);
+    setCancelandoProgramado(false);
+    setRecargaContrato((n) => n + 1);
+    toast.aviso(CAMBIO_YA_NO_PROGRAMADO);
+  }
+
+  async function cancelarCambioProgramado(contratoId: number, programadoId: number) {
+    setErrorCancelarProgramado(null);
+    setGuardandoCancelarProgramado(true);
+    try {
+      await AlquiaBackendClient.contracts.discardScheduledSchemaChange(contratoId, programadoId);
+      setCancelandoProgramado(false);
+      setRecargaContrato((n) => n + 1);
+      toast.exito("Cambio cancelado.");
+    } catch (err) {
+      if (esCambioYaNoProgramado(err)) cambioProgramadoYaNoEsta();
+      else setErrorCancelarProgramado(mensajeDeErrorDelCambio(err, "cancelar"));
+    } finally {
+      setGuardandoCancelarProgramado(false);
+    }
+  }
+
   async function finalizarContrato(contratoId: number) {
     setErrorContrato(null);
     setGuardandoContrato(true);
@@ -3286,7 +3332,7 @@ export default function OwnerWorkspace({ initialView, activeView, onNavigate, to
     }} />;
   const detailContent: Record<Exclude<Detail, null>, React.ReactNode> = {
     property: <PropertyDetail demo={demo} demoProperty={selectedProperty} selectedId={selected} properties={propiedades} rawProperties={propiedadesCrudas} hasError={propiedadesError} contractStatusIsUnknown={sinDatoDeContrato} onBack={() => setDetail(null)} onCreateContract={() => void nuevoContrato(demo ? undefined : Number(selected))} onOpenDemoContract={(contractId) => openDetail("contract", contractId)} onArchive={(property) => { setErrorArchivar(null); setArchivando(property); }} onEdit={editarPropiedad} />,
-    contract: <ContractDetail demo={demo} demoContract={selectedContract} contractLoad={cargaContrato} increments={aumentos} scheduledContract={programado} successorId={sucesorId} unconfirmedInvoices={cuotasSinConfirmar.filter((fila) => fila.contractId === contratoAbierto?.id)} onConfirmInvoice={pedirConfirmacion} onBack={() => setDetail(null)} onOpenContract={(contractId) => openDetail("contract", String(contractId))} onOpenConditions={() => setConditionsOpen(true)} onBeginTermination={() => { setErrorContrato(null); setFechaFin(new Date().toISOString().slice(0, 10)); setFinalizando(true); }} onCopyDemoLink={() => toast.exito("Enlace copiado.")} onCopyPaymentLink={(contractId) => copiarEnlace(contractId)} onResendPaymentLink={(contractId) => reenviarEnlace(contractId)} onDownloadDocument={(contract) => descargarDocumento(contract)} onRemoveDocument={(contractId) => quitarDocumento(contractId)} onAttachDocument={(contractId, file) => adjuntarDocumento(contractId, file)} onSetTenantNotifications={(contractId, enabled) => cambiarAvisosAlInquilino(contractId, enabled)} />,
+    contract: <ContractDetail demo={demo} demoContract={selectedContract} contractLoad={cargaContrato} increments={aumentos} scheduledContract={programado} successorId={sucesorId} unconfirmedInvoices={cuotasSinConfirmar.filter((fila) => fila.contractId === contratoAbierto?.id)} onConfirmInvoice={pedirConfirmacion} onBack={() => setDetail(null)} onOpenContract={(contractId) => openDetail("contract", String(contractId))} onOpenConditions={() => setConditionsOpen(true)} onCancelScheduled={() => { setErrorCancelarProgramado(null); setCancelandoProgramado(true); }} onBeginTermination={() => { setErrorContrato(null); setFechaFin(new Date().toISOString().slice(0, 10)); setFinalizando(true); }} onCopyDemoLink={() => toast.exito("Enlace copiado.")} onCopyPaymentLink={(contractId) => copiarEnlace(contractId)} onResendPaymentLink={(contractId) => reenviarEnlace(contractId)} onDownloadDocument={(contract) => descargarDocumento(contract)} onRemoveDocument={(contractId) => quitarDocumento(contractId)} onAttachDocument={(contractId, file) => adjuntarDocumento(contractId, file)} onSetTenantNotifications={(contractId, enabled) => cambiarAvisosAlInquilino(contractId, enabled)} />,
     tenant: <TenantDetail demo={demo} onResendPaymentLink={(contractId) => reenviarEnlace(contractId)} selectedId={selected} tenants={inquilinos} hasError={inquilinosError} onBack={() => setDetail(null)} onEdit={editarInquilino} onArchive={prepararArchivoDeInquilino} onCreateContract={() => void nuevoContrato()} onOpenContract={(contractId) => openDetail("contract", String(contractId))} onCopyPaymentLink={(contractId) => copiarEnlace(contractId)} />,
   };
   const viewContent: Record<OwnerView, React.ReactNode> = {
@@ -3341,6 +3387,9 @@ export default function OwnerWorkspace({ initialView, activeView, onNavigate, to
     paymentFile: archivo,
     conditionsOpen,
     scheduledContract: programado,
+    cancelingScheduled: cancelandoProgramado,
+    cancelScheduledError: errorCancelarProgramado,
+    cancelScheduledBusy: guardandoCancelarProgramado,
     adjustmentError: errorAccion,
     settingsError: errorAjustes,
     contractError: errorContrato,
@@ -3392,7 +3441,10 @@ export default function OwnerWorkspace({ initialView, activeView, onNavigate, to
     setPaymentFile: setArchivo,
     registerPayment: (invoiceId, file) => void accionDeCuota(() => AlquiaBackendClient.payments.create(invoiceId, file ?? undefined), () => { setARegistrar(null); setArchivo(null); }, `Pago registrado. La cuota de ${aRegistrar?.periodo} quedó pagada.`),
     closeConditions: () => setConditionsOpen(false),
-    conditionsProgrammed: (month) => { setConditionsOpen(false); setRecargaContrato((n) => n + 1); toast.exito(`Cambio programado desde ${formatearPeriodo(month)}.`); },
+    conditionsProgrammed: (month, edited) => { setConditionsOpen(false); setRecargaContrato((n) => n + 1); toast.exito(edited ? "Cambio programado actualizado." : `Cambio programado desde ${formatearPeriodo(month)}.`); },
+    scheduledChangeGone: cambioProgramadoYaNoEsta,
+    closeScheduledCancellation: () => setCancelandoProgramado(false),
+    cancelScheduledChange: (contractId, scheduledId) => void cancelarCambioProgramado(contractId, scheduledId),
   };
 
   return <div className="owner-workspace"><main className="owner-content">{content}</main><WorkspaceDialogs state={dialogState} actions={dialogActions} />
