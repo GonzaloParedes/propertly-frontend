@@ -119,6 +119,12 @@ describe("editar recordatorios", () => {
     return screen.getByRole("dialog");
   }
 
+  it("explica en vos qué mails controla y que el de cuota confirmada sale igual", async () => {
+    const dialogo = await abrirDialogo();
+    expect(within(dialogo).getByText("Estos recordatorios le llegan por correo al inquilino de cada contrato con los avisos prendidos. El aviso de cuota confirmada sale aunque apagues los recordatorios.")).toBeInTheDocument();
+    expect(within(dialogo).queryByText(/se envía siempre/)).not.toBeInTheDocument();
+  });
+
   it("guarda el cambio y lo confirma", async () => {
     mockUpdate.mockResolvedValue({ ...AJUSTES, daysBeforeDue: 8 });
     const dialogo = await abrirDialogo();

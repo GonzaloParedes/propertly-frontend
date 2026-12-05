@@ -57,7 +57,7 @@ export function ControlAvisosInquilino({ enabled, onChange, tieneCorreo = true }
   return (
     <div className="owner-avisos-contrato">
       <p><b>Avisos al inquilino</b></p>
-      <p>Avisos de vencimiento de cada cuota. Apagado, no le enviamos ninguno.</p>
+      <p>Mails al inquilino: cuota confirmada, vencimientos y recargos. Apagado, no le enviamos ninguno.</p>
       {!tieneCorreo && <p>Agregue un correo electrónico desde los datos del inquilino para activar los avisos.</p>}
       <Interruptor label="Avisar al inquilino" checked={enabled} disabled={pending || (!enabled && !tieneCorreo)} onChange={(value) => void cambiar(value)} />
       {error && <AlertaDeError mensaje={error} />}

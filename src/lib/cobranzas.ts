@@ -1,3 +1,4 @@
+import { correoValido } from "@/lib/correo";
 import { nombreDeInquilino } from "@/lib/inquilino";
 import { coincideTexto } from "@/lib/busqueda";
 import {
@@ -75,6 +76,11 @@ export interface FilaCobranza {
   contractId: number;
   direccion: string;
   inquilino: string;
+  /**
+   * El contrato tiene los avisos prendidos y su inquilino un correo válido: es lo que decide si
+   * confirmar el importe le llega por mail. Ausente = no se sabe (contrato sin cargar): se asume que no.
+   */
+  inquilinoRecibeAvisos?: boolean;
   periodo: string;
   /** Lo que se adeuda hoy: el total de la cuota más el recargo por atraso. */
   monto: string;
@@ -254,6 +260,7 @@ export function buildFilasCobranza(
         contractId: invoice.contractId,
         direccion: contrato ? formatearDireccion(contrato.property) : "—",
         inquilino: contrato ? nombreDeInquilino(contrato.tenant) : "—",
+        inquilinoRecibeAvisos: contrato !== undefined && contrato.tenantNotificationsEnabled === true && correoValido(contrato.tenant.email ?? ""),
         periodo: formatearPeriodo(invoice.period),
         // Fallback al total si el backend es anterior a los recargos (sin `amountDue`).
         monto: formatearMonto(invoice.amountDue ?? invoice.total, invoice.currency),

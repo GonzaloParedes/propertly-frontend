@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { consecuenciaDe, faltaResponder, mesesTranscurridos, mesesElegibles, NINGUNO, paidThroughDe, periodosDelBackend } from "@/lib/transcurridos";
+import { consecuenciaDe, faltaResponder, mesesTranscurridos, mesesElegibles, NINGUNO, paidThroughDe, periodosDelBackend, vencimientoDe } from "@/lib/transcurridos";
 
 const base = { inicioISO: "2026-06-01", plazoMeses: 36, diaVencimiento: 10, hoyISO: "2026-10-10" };
 
@@ -10,6 +10,12 @@ describe("mesesTranscurridos", () => {
 
   it("un día después, octubre también cuenta", () => {
     expect(mesesTranscurridos({ ...base, hoyISO: "2026-10-11" })).toEqual(["2026-06", "2026-07", "2026-08", "2026-09", "2026-10"]);
+  });
+
+  it("la primera cuota nunca vence antes del inicio: empezar hoy con vencimiento el 1 no es histórico", () => {
+    expect(mesesTranscurridos({ inicioISO: "2026-12-04", plazoMeses: 12, diaVencimiento: 1, hoyISO: "2026-12-04" })).toEqual([]);
+    expect(mesesTranscurridos({ inicioISO: "2026-12-04", plazoMeses: 12, diaVencimiento: 4, hoyISO: "2026-12-04" })).toEqual([]);
+    expect(mesesTranscurridos({ inicioISO: "2026-12-04", plazoMeses: 12, diaVencimiento: 1, hoyISO: "2026-12-05" })).toEqual(["2026-12"]);
   });
 
   it("un contrato que arranca este mes con el vencimiento por delante no pregunta nada", () => {
@@ -35,6 +41,21 @@ describe("mesesTranscurridos", () => {
   it("con fechas incompletas no hay nada que decidir", () => {
     expect(mesesTranscurridos({ ...base, inicioISO: "" })).toEqual([]);
     expect(mesesTranscurridos({ ...base, plazoMeses: 0 })).toEqual([]);
+  });
+});
+
+describe("vencimientoDe", () => {
+  const args = { inicioISO: "2026-12-04" };
+  it("la primera cuota vence el día de inicio si el vencimiento cae antes", () => {
+    expect(vencimientoDe({ ...args, periodo: "2026-12", diaVencimiento: 1 })).toBe("2026-12-04");
+  });
+  it("la primera cuota vence el día del vencimiento si cae el día del inicio o después", () => {
+    expect(vencimientoDe({ ...args, periodo: "2026-12", diaVencimiento: 4 })).toBe("2026-12-04");
+    expect(vencimientoDe({ ...args, periodo: "2026-12", diaVencimiento: 10 })).toBe("2026-12-10");
+  });
+  it("las demás cuotas conservan el día del vencimiento", () => {
+    expect(vencimientoDe({ ...args, periodo: "2027-01", diaVencimiento: 1 })).toBe("2027-01-01");
+    expect(vencimientoDe({ inicioISO: "2026-11-20", periodo: "2026-12", diaVencimiento: 10 })).toBe("2026-12-10");
   });
 });
 
@@ -77,13 +98,12 @@ describe("consecuenciaDe", () => {
   const meses = ["2026-06", "2026-07", "2026-08", "2026-09"];
   const entrada = { meses, inicioISO: "2026-06-01", alquiler: 450000, frecuenciaMeses: 12, tieneRecargo: true, hoyISO: "2026-10-10" };
 
-  it("pagado hasta agosto, con punitorios: cobradas, deuda con total, aviso y recargo desde hoy", () => {
+  it("pagado hasta agosto, con punitorios: cobradas, deuda con total y la fecha en que corre el recargo", () => {
     const c = consecuenciaDe({ ...entrada, respuesta: "2026-08" });
     expect(c?.frases).toEqual([
       "Junio a agosto quedan como cobradas (sin comprobante).",
       "Septiembre queda como deuda: $ 450.000.",
-      "Su inquilino va a recibir el aviso de cuota vencida.",
-      "El recargo por atraso empieza a correr desde hoy.",
+      "El recargo por atraso empieza a correr el 11/10.",
     ]);
     expect(c?.totalDeuda).toBe(450000);
   });
@@ -98,12 +118,11 @@ describe("consecuenciaDe", () => {
     expect(c?.frases).toEqual([
       "Ninguna cuota queda como cobrada.",
       "Junio a septiembre quedan como deuda: $ 1.800.000.",
-      "Su inquilino va a recibir el aviso de cuota vencida.",
-      "El recargo por atraso empieza a correr desde hoy.",
+      "El recargo por atraso empieza a correr el 11/10.",
     ]);
   });
 
-  it("pagado hasta el último mes: no hay deuda, ni aviso ni recargo", () => {
+  it("pagado hasta el último mes: no hay deuda ni recargo", () => {
     const c = consecuenciaDe({ ...entrada, respuesta: "2026-09" });
     expect(c?.frases).toEqual(["Junio a septiembre quedan como cobradas (sin comprobante).", "No queda deuda."]);
     expect(c?.deuda).toEqual([]);
@@ -133,6 +152,66 @@ describe("consecuenciaDe", () => {
 });
 
 
+describe("consecuenciaDe · primera cuota y recargo (ALQ-263)", () => {
+  const comun = { alquiler: 100000, frecuenciaMeses: 12 as number | null, hoyISO: "2026-12-04" };
+
+  it("empieza hoy con vencimiento el 1 y «Ninguno»: «Diciembre vence hoy.», sin deuda, aviso ni recargo", () => {
+    const c = consecuenciaDe({ ...comun, meses: ["2026-12"], inicioISO: "2026-12-04", diaVencimiento: 1, tieneRecargo: true, diasDeGracia: 5, respuesta: NINGUNO });
+    expect(c?.frases).toEqual(["Ninguna cuota queda como cobrada.", "No queda deuda.", "Diciembre vence hoy."]);
+    expect(c?.deuda).toEqual([]);
+    expect(c?.totalDeuda).toBeNull();
+  });
+
+  it("empieza hoy con vencimiento el 4: también «vence hoy»", () => {
+    const c = consecuenciaDe({ ...comun, meses: ["2026-12"], inicioISO: "2026-12-04", diaVencimiento: 4, tieneRecargo: false, respuesta: NINGUNO });
+    expect(c?.frases).toContain("Diciembre vence hoy.");
+    expect(c?.deuda).toEqual([]);
+  });
+
+  it("empieza hoy con vencimiento el 10: diciembre queda impaga y aún no venció", () => {
+    const c = consecuenciaDe({ ...comun, meses: ["2026-12"], inicioISO: "2026-12-04", diaVencimiento: 10, tieneRecargo: true, respuesta: NINGUNO });
+    expect(c?.frases).toContain("Diciembre queda impaga y aún no venció.");
+    expect(c?.frases.join(" ")).not.toMatch(/hoy|recargo/);
+  });
+
+  it("empezó el 20/11 con vencimiento el 10, recargo y 5 días de gracia: noviembre es deuda y el recargo corre el 5/12", () => {
+    const c = consecuenciaDe({ ...comun, meses: ["2026-11", "2026-12"], inicioISO: "2026-11-20", diaVencimiento: 10, tieneRecargo: true, diasDeGracia: 5, respuesta: NINGUNO });
+    expect(c?.deuda).toEqual(["2026-11"]);
+    expect(c?.totalDeuda).toBe(100000);
+    expect(c?.frases).toEqual([
+      "Ninguna cuota queda como cobrada.",
+      "Noviembre queda como deuda: $ 100.000.",
+      "El recargo por atraso empieza a correr el 5/12.",
+      "Diciembre queda impaga y aún no venció.",
+    ]);
+  });
+
+  it("empezó el 1/12 con vencimiento el 1, recargo y 5 días de gracia: la gracia sigue y el recargo corre el 7/12", () => {
+    const c = consecuenciaDe({ ...comun, meses: ["2026-12"], inicioISO: "2026-12-01", diaVencimiento: 1, tieneRecargo: true, diasDeGracia: 5, respuesta: NINGUNO });
+    expect(c?.deuda).toEqual(["2026-12"]);
+    expect(c?.frases).toContain("El recargo por atraso empieza a correr el 7/12.");
+  });
+
+  it("sin días de gracia el recargo corre al día siguiente de hoy", () => {
+    const c = consecuenciaDe({ ...comun, meses: ["2026-11"], inicioISO: "2026-11-01", diaVencimiento: 1, tieneRecargo: true, respuesta: NINGUNO });
+    expect(c?.frases).toContain("El recargo por atraso empieza a correr el 5/12.");
+  });
+
+  it("cruza el fin de mes y de año al decir la fecha del recargo", () => {
+    const c = consecuenciaDe({ ...comun, hoyISO: "2026-12-30", meses: ["2026-12"], inicioISO: "2026-12-01", diaVencimiento: 28, tieneRecargo: true, respuesta: NINGUNO });
+    expect(c?.frases).toContain("El recargo por atraso empieza a correr el 31/12.");
+    const d = consecuenciaDe({ ...comun, hoyISO: "2026-12-31", meses: ["2026-12"], inicioISO: "2026-12-01", diaVencimiento: 28, tieneRecargo: true, respuesta: NINGUNO });
+    expect(d?.frases).toContain("El recargo por atraso empieza a correr el 1/1.");
+  });
+
+  it("sin recargo en el contrato no se dice nada del recargo, y nunca se promete un aviso", () => {
+    const c = consecuenciaDe({ ...comun, meses: ["2026-11", "2026-12"], inicioISO: "2026-11-20", diaVencimiento: 10, tieneRecargo: false, respuesta: NINGUNO });
+    const texto = c?.frases.join(" ") ?? "";
+    expect(texto).not.toMatch(/recargo/);
+    expect(texto).not.toMatch(/aviso|va a recibir/);
+  });
+});
+
 describe("meses elegibles y vencimientos", () => {
   it("incluye el mes actual aunque aún no haya vencido, y respeta el plazo", () => {
     expect(mesesElegibles({ inicioISO: "2026-08-01", plazoMeses: 12, hoyISO: "2026-11-10" })).toEqual(["2026-08", "2026-09", "2026-10", "2026-11"]);
@@ -141,7 +220,11 @@ describe("meses elegibles y vencimientos", () => {
   it("distingue noviembre pendiente antes de vencer y deuda el día del vencimiento", () => {
     const args = { meses: ["2026-10", "2026-11"], respuesta: "2026-10", inicioISO: "2026-08-01", alquiler: 100, frecuenciaMeses: 12, tieneRecargo: false, diaVencimiento: 15 };
     expect(consecuenciaDe({ ...args, hoyISO: "2026-11-10" })?.frases.join(" ")).toContain("Noviembre queda impaga y aún no venció");
-    expect(consecuenciaDe({ ...args, hoyISO: "2026-11-15" })?.deuda).toEqual(["2026-11"]);
+    // El día del vencimiento todavía no es deuda: «vence hoy».
+    const venceHoy = consecuenciaDe({ ...args, hoyISO: "2026-11-15" });
+    expect(venceHoy?.deuda).toEqual([]);
+    expect(venceHoy?.frases).toContain("Noviembre vence hoy.");
+    expect(consecuenciaDe({ ...args, hoyISO: "2026-11-16" })?.deuda).toEqual(["2026-11"]);
   });
   it("respeta una lista vacía explícita del servidor", () => {
     expect(periodosDelBackend({ elapsed: "" })).toEqual([]);

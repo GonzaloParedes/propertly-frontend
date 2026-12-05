@@ -79,7 +79,7 @@ export type EstadoDelBorrador = {
   porcentaje: string;
   frecuencia: number;
   otras: OtrasCondiciones;
-  /** «¿Hasta qué mes le pagaron?», como la contestó. Si ya no corresponde, el asistente la ignora. */
+  /** «¿Hasta qué mes te pagaron?», como la contestó. Si ya no corresponde, el asistente la ignora. */
   pagadoHasta: RespuestaPagadoHasta;
 };
 

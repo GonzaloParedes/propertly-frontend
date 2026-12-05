@@ -413,6 +413,11 @@ function mensajeDeErrorArchivar(err: unknown): string {
   return "No pudimos eliminar la propiedad. Inténtelo de nuevo más tarde.";
 }
 
+/** Sólo se promete el mail cuando el contrato tiene los avisos prendidos y el inquilino tiene correo: si no, no sale ninguno. */
+function textoDeImporteConfirmado(avisaAlInquilino: boolean): string {
+  return avisaAlInquilino ? "Importe confirmado. Le avisamos a tu inquilino que ya puede pagar." : "Importe confirmado.";
+}
+
 /** Los pocos 400 de cobranzas que el propietario puede resolver solo. */
 function mensajeDeErrorCobranza(err: unknown): string {
   if (err instanceof AuthExpiredError) return "Su sesión expiró. Vuelva a iniciar sesión.";
@@ -2001,8 +2006,9 @@ function useScheduledContractLoad({ successorId, refreshKey, setScheduled }: Rea
   }, [successorId, refreshKey, setScheduled]);
 }
 
-function useOverviewLoad({ enabled, setOverview, setProjection }: Readonly<{
+function useOverviewLoad({ enabled, refreshKey, setOverview, setProjection }: Readonly<{
   enabled: boolean;
+  refreshKey: number;
   setOverview: React.Dispatch<React.SetStateAction<OverviewData | LoadFailure | null>>;
   setProjection: React.Dispatch<React.SetStateAction<ProyeccionDeInicio>>;
 }>) {
@@ -2025,7 +2031,7 @@ function useOverviewLoad({ enabled, setOverview, setProjection }: Readonly<{
     return () => {
       cancelled = true;
     };
-  }, [enabled, setOverview, setProjection]);
+  }, [enabled, refreshKey, setOverview, setProjection]);
 }
 
 async function loadTenantRows() {
@@ -2232,7 +2238,7 @@ function ArchivePropertyDialog({ property, error, isBusy, onClose, onArchive }: 
 
 function TerminateContractDialog({ scheduledMonth, endDate, error, isBusy, onClose, onEndDateChange, onTerminate }: Readonly<{ scheduledMonth: string | null; endDate: string; error: string | null; isBusy: boolean; onClose: () => void; onEndDateChange: (date: string) => void; onTerminate: () => void }>) {
   const buttonLabel = isBusy ? "Finalizando…" : "Finalizar contrato";
-  return <Dialog title="Finalizar este contrato" onClose={onClose}><div className="owner-dialog__body"><p>El contrato queda terminado desde la fecha que indique. <b>Las cuotas posteriores que todavía no estén pagas se eliminan</b>; las ya cobradas y su historial se conservan.</p>{scheduledMonth && <p>El cambio de condiciones programado desde {scheduledMonth} también se descarta.</p>}<label className="owner-wizard-field owner-wizard-field--medium"><span className="owner-wizard-label">FECHA DE TERMINACIÓN</span><input type="date" value={endDate} onChange={(event) => onEndDateChange(event.target.value)} /></label>{error && <AlertaDeError mensaje={error} />}</div><div className="owner-dialog__foot"><Button tone="quiet" onClick={onClose} disabled={isBusy}>Cancelar</Button><Button tone="danger" busy={isBusy} disabled={!endDate} onClick={onTerminate}>{buttonLabel}</Button></div></Dialog>;
+  return <Dialog title="Finalizar este contrato" onClose={onClose}><div className="owner-dialog__body"><p>El contrato queda terminado desde la fecha que indique. <b>Se eliminan las cuotas sin pagar que vencen después de esa fecha.</b> Las que vencieron antes quedan como deuda, y las ya cobradas y su historial se conservan.</p>{scheduledMonth && <p>El cambio de condiciones programado desde {scheduledMonth} también se descarta.</p>}<label className="owner-wizard-field owner-wizard-field--medium"><span className="owner-wizard-label">FECHA DE TERMINACIÓN</span><input type="date" value={endDate} onChange={(event) => onEndDateChange(event.target.value)} /></label>{error && <AlertaDeError mensaje={error} />}</div><div className="owner-dialog__foot"><Button tone="quiet" onClick={onClose} disabled={isBusy}>Cancelar</Button><Button tone="danger" busy={isBusy} disabled={!endDate} onClick={onTerminate}>{buttonLabel}</Button></div></Dialog>;
 }
 
 function PaymentReviewDialog({ row, error, isBusy, onClose, onViewReceipt, onRejectPayment, onConfirmPayment }: Readonly<{ row: FilaCobranza; error: string | null; isBusy: boolean; onClose: () => void; onViewReceipt: (paymentId: number) => void | Promise<unknown>; onRejectPayment: (paymentId: number) => Promise<void>; onConfirmPayment: (paymentId: number) => Promise<void> }>) {
@@ -2279,7 +2285,7 @@ function AccountEditDialog({ account, email, error, isBusy, isValid, onClose, on
 function ReminderSettingsDialog({ settings, error, isBusy, onClose, onChange, onSave }: Readonly<{ settings: ReminderSettingsResponse; error: string | null; isBusy: boolean; onClose: () => void; onChange: (settings: ReminderSettingsResponse) => void; onSave: () => void }>) {
   const saveLabel = isBusy ? "Guardando…" : "Guardar";
   const schedule = settings.enabled ? <div className="owner-reminder-rows"><Counter label="Días antes del vencimiento" value={settings.daysBeforeDue} unit="días" min={DIAS_MIN} max={DIAS_MAX} onChange={(value) => onChange({ ...settings, daysBeforeDue: value })} /><SwitchRow label="Avisar el día del vencimiento" checked={settings.dueDateReminderEnabled} onChange={(value) => onChange({ ...settings, dueDateReminderEnabled: value })} /><Counter label="Días después del vencimiento" value={settings.daysAfterDue} unit="días" min={DIAS_MIN} max={DIAS_MAX} onChange={(value) => onChange({ ...settings, daysAfterDue: value })} /></div> : null;
-  return <Dialog title="Editar recordatorios" onClose={onClose}><div className="owner-dialog__body owner-dialog__body--reminders"><p>Estos avisos le llegan al inquilino por correo. El aviso de cuota confirmada se envía siempre, aunque los recordatorios estén apagados.</p><SwitchRow label="Enviar recordatorios" checked={settings.enabled} onChange={(value) => onChange({ ...settings, enabled: value })} />{schedule}{error && <AlertaDeError mensaje={error} />}</div><div className="owner-dialog__foot"><Button tone="quiet" onClick={onClose} disabled={isBusy}>Cancelar</Button><Button busy={isBusy} onClick={onSave}>{saveLabel}</Button></div></Dialog>;
+  return <Dialog title="Editar recordatorios" onClose={onClose}><div className="owner-dialog__body owner-dialog__body--reminders"><p>Estos recordatorios le llegan por correo al inquilino de cada contrato con los avisos prendidos. El aviso de cuota confirmada sale aunque apagues los recordatorios.</p><SwitchRow label="Enviar recordatorios" checked={settings.enabled} onChange={(value) => onChange({ ...settings, enabled: value })} />{schedule}{error && <AlertaDeError mensaje={error} />}</div><div className="owner-dialog__foot"><Button tone="quiet" onClick={onClose} disabled={isBusy}>Cancelar</Button><Button busy={isBusy} onClick={onSave}>{saveLabel}</Button></div></Dialog>;
 }
 
 function isAccountValid(account: UserUpdateRequest | null): boolean {
@@ -2609,6 +2615,7 @@ export default function OwnerWorkspace({ initialView, activeView, onNavigate, to
   // tapar el alquiler vigente ni el documento.
   const [aumentos, setAumentos] = useState<CargaDeAumentos>(null);
   const [recargaContrato, setRecargaContrato] = useState(0);
+  const [recargaInicio, setRecargaInicio] = useState(0);
   const [cuotasSinConfirmar, setCuotasSinConfirmar] = useState<FilaCobranza[]>([]);
   const [finalizando, setFinalizando] = useState(false);
   const [fechaFin, setFechaFin] = useState("");
@@ -2757,7 +2764,7 @@ export default function OwnerWorkspace({ initialView, activeView, onNavigate, to
 
   const necesitaInicio = cargas.overview;
 
-  useOverviewLoad({ enabled: necesitaInicio, setOverview: setCargaInicio, setProjection: setProyeccion });
+  useOverviewLoad({ enabled: necesitaInicio, refreshKey: recargaInicio, setOverview: setCargaInicio, setProjection: setProyeccion });
 
   const necesitaPropiedades = cargas.properties;
 
@@ -3295,6 +3302,10 @@ export default function OwnerWorkspace({ initialView, activeView, onNavigate, to
       await AlquiaBackendClient.contracts.terminate(contratoId, { terminationDate: fechaFin });
       setFinalizando(false);
       setRecargaContrato((n) => n + 1);
+      // El detalle se abre desde Inicio sin salir de esa vista, así que su carga no se
+      // vuelve a disparar al volver: terminar borra cuotas y baja el contrato de «activos».
+      // Cobranzas no necesita nada: sólo se carga estando en ella, y desde el detalle no se llega.
+      setRecargaInicio((n) => n + 1);
       toast.exito("Contrato finalizado.");
     } catch (err) {
       setErrorContrato(mensajeErrorAlFinalizarContrato(err));
@@ -3430,7 +3441,7 @@ export default function OwnerWorkspace({ initialView, activeView, onNavigate, to
     archiveProperty: (property) => void archivarPropiedad(property),
     closePaymentReview: () => setEnRevision(null),
     closeInvoiceConfirmation: () => setConfirmando(null),
-    confirmInvoice: (invoiceId) => void accionDeCuota(() => AlquiaBackendClient.invoices.confirm(invoiceId), () => setConfirmando(null), "Importe confirmado. Le avisamos al inquilino que ya puede pagar."),
+    confirmInvoice: (invoiceId) => void accionDeCuota(() => AlquiaBackendClient.invoices.confirm(invoiceId), () => setConfirmando(null), textoDeImporteConfirmado(confirmando?.invoiceId === invoiceId && confirmando.inquilinoRecibeAvisos === true)),
     viewReceipt: (paymentId) => verComprobante(paymentId),
     rejectPayment: (paymentId) => accionDeCuota(() => AlquiaBackendClient.payments.reject(paymentId), () => setEnRevision(null), "Pago rechazado. El inquilino puede cargar un comprobante nuevo."),
     confirmPayment: (paymentId) => accionDeCuota(() => AlquiaBackendClient.payments.confirm(paymentId), () => setEnRevision(null), `Pago confirmado. La cuota de ${revisionActual?.periodo} quedó pagada.`),
