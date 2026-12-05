@@ -196,7 +196,7 @@
    punto para evitar el estado intermedio que comprimía textos y pildoras. */
 @media (max-width:900px){
   .owner-workspace{min-height:calc(100dvh - 64px)}
-  .owner-content{min-height:calc(100dvh - 64px);padding-bottom:96px}
+  .owner-content{min-height:calc(100dvh - 64px);padding-bottom:calc(var(--owner-bottom-nav-h) + var(--esp-20))}
   
   
   .owner-row{grid-template-columns:44px minmax(0,1fr);align-items:start;gap:var(--esp-12);padding:17px var(--esp-20)}
@@ -1427,3 +1427,71 @@
 .owner-pago__bajar{margin-bottom:var(--esp-20)}
 .owner-pago__retorno{display:grid;justify-items:start;gap:var(--esp-14);max-width:640px}
 .owner-pago__retorno .owner-wizard-alert{margin-top:0}
+
+/* ALQ-271: barra inferior y objetivos de 44 px.
+   En escritorio la barra no ocupa lugar. El alto vive en una variable para
+   que el contenido, los toasts y lo que esté fijo abajo la despejen. */
+:root{--owner-bottom-nav-h:0px}
+.owner-bottom-nav{display:none}
+
+@media (max-width:900px){
+  :root{--owner-bottom-nav-h:calc(64px + env(safe-area-inset-bottom, 0px))}
+  .owner-bottom-nav{
+    position:fixed;
+    z-index:30;
+    right:0;
+    bottom:0;
+    left:0;
+    display:grid;
+    grid-template-columns:repeat(4,minmax(0,1fr));
+    align-items:stretch;
+    box-sizing:border-box;
+    min-height:var(--owner-bottom-nav-h);
+    margin:0;
+    padding:6px max(4px, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px) max(4px, env(safe-area-inset-left, 0px));
+    background:var(--elev);
+    box-shadow:inset 0 1px 0 var(--divisor);
+  }
+  /* Debajo de diálogos (100), asistente (90), menú ⋯ (60), hoja de filtros (50)
+     y toasts (110). Con un diálogo abierto no recibe clics. */
+  body:has(dialog[open]) .owner-bottom-nav{pointer-events:none}
+  .owner-bottom-nav__item{
+    display:flex;
+    position:relative;
+    min-width:44px;
+    min-height:44px;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    gap:2px;
+    padding:6px 2px;
+    border:0;
+    border-radius:12px;
+    background:transparent;
+    color:var(--gris);
+    cursor:pointer;
+    font:600 12px/1.15 var(--font-nunito-sans),sans-serif;
+    text-decoration:none;
+  }
+  .owner-bottom-nav__item span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .owner-bottom-nav__item svg{flex:none}
+  .owner-bottom-nav__item[aria-current="page"]{color:var(--indigo-osc);font-weight:700;box-shadow:inset 0 3px 0 var(--indigo)}
+  .owner-bottom-nav__item[aria-current="page"] svg{color:var(--indigo)}
+  .owner-bottom-nav__item:focus-visible{outline:3px solid var(--lila);outline-offset:2px}
+  /* Páginas del panel que no usan .owner-content (altas sueltas). */
+  .owner-shell:not(:has(.owner-content)){padding-bottom:var(--owner-bottom-nav-h)}
+  /* Chips ICL/IPC, botones chicos (Editar datos, Editar recordatorios, Ver tutorial,
+     Copiar enlace, Reenviar por correo), la X de diálogos y de Filtros, el ⋯,
+     los +/− del contador y las flechas de mes. El escritorio no entra en esta query. */
+  .owner-wizard-chips button,
+  .owner-button--small,
+  .owner-dialog__head .owner-icon-button,
+  .owner-panel__close,
+  .owner-more,
+  .owner-wizard-counter button,
+  .owner-calc__mes button,
+  .owner-modal-close{
+    min-width:44px;
+    min-height:44px;
+  }
+}

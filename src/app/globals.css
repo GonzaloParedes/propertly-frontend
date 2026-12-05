@@ -274,6 +274,8 @@ body {
 .alquia-toast button:hover{background:var(--hover,#F1EFFA);color:var(--tinta)}
 .alquia-toast button:focus-visible{outline:3px solid var(--lila);outline-offset:2px}
 @media (max-width:620px){.alquia-toasts{right:var(--esp-12);bottom:var(--esp-12);width:calc(100vw - 2 * var(--esp-12))}}
+/* La barra inferior tapa el toast si sigue pegado al borde. Escritorio: la variable vale 0, pero esta query no corre ahí. */
+@media (max-width:900px){.alquia-toasts{bottom:calc(var(--owner-bottom-nav-h) + var(--esp-12))}}
 @media (prefers-reduced-motion:reduce){.alquia-toast{animation:none}}
 
 /* Glass utilities */
