@@ -21,7 +21,7 @@ vi.mock("@/context/auth-context", () => ({
 vi.mock("@/lib/backend-client", () => ({
   AlquiaBackendClient: {
     tenants: { list: vi.fn() },
-    contracts: { list: vi.fn(), get: vi.fn(), rentIncrements: vi.fn(), getTenantAccess: vi.fn() },
+    contracts: { list: vi.fn(), get: vi.fn(), rentIncrements: vi.fn(), getTenantAccess: vi.fn(), terminate: vi.fn() },
     properties: { list: vi.fn() },
     invoices: { list: vi.fn() },
     preInvoices: { list: vi.fn() },
@@ -37,6 +37,7 @@ const mockProperties = vi.mocked(AlquiaBackendClient.properties.list);
 const mockContracts = vi.mocked(AlquiaBackendClient.contracts.list);
 const mockContractGet = vi.mocked(AlquiaBackendClient.contracts.get);
 const mockRentIncrements = vi.mocked(AlquiaBackendClient.contracts.rentIncrements);
+const mockTerminate = vi.mocked(AlquiaBackendClient.contracts.terminate);
 const mockPreInvoices = vi.mocked(AlquiaBackendClient.preInvoices.list);
 const mockBorradores = vi.mocked(AlquiaBackendClient.contractDrafts);
 const mockBorradoresDePropiedad = vi.mocked(AlquiaBackendClient.propertyDrafts);
@@ -221,6 +222,37 @@ describe("cobranza del mes", () => {
     expect(
       await screen.findByText("Todavía no hay cuotas emitidas este mes")
     ).toBeInTheDocument();
+  });
+
+  // ALQ-262: terminado el contrato, el backend borra las cuotas sin pagar que vencen después de
+  // la fecha. El detalle se abre desde Inicio sin salir de esa vista, así que al volver el panel
+  // tiene que volver a pedir sus datos y no seguir sumando la cuota borrada.
+  it("tras finalizar un contrato desde Inicio, «A vencer» ya no suma la cuota borrada", async () => {
+    const cobrada = cuota({ id: 1, status: "PAID", total: 430000, amountDue: 430000, lateFee: null, payments: [{ id: 1, invoiceId: 1, status: "CONFIRMED", submittedByTenant: false }] });
+    const borrada = cuota({ id: 2, status: "PENDING", total: 505000, amountDue: 505000, dueDate: "2026-12-10" });
+    conDatos({ invoices: [cobrada, borrada] });
+    mockContractGet.mockResolvedValue(CONTRATO);
+    mockRentIncrements.mockResolvedValue([]);
+    mockTerminate.mockResolvedValue({ ...CONTRATO, status: "TERMINATED", actualEndDate: "2026-12-04" });
+    render(<OwnerWorkspace initialView="inicio" />);
+
+    const panel = within((await screen.findByLabelText("Resumen de cobranzas")) as HTMLElement);
+    expect(panel.getByText("$ 505.000")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: /Av\. Rivadavia/ }));
+    await userEvent.click(await screen.findByRole("button", { name: "Finalizar contrato" }));
+    // El backend ya no devuelve la cuota ni el contrato como vigente.
+    mockInvoices.mockResolvedValue([cobrada]);
+    mockContracts.mockResolvedValue([{ ...CONTRATO, status: "TERMINATED", actualEndDate: "2026-12-04" }]);
+    mockContractGet.mockResolvedValue({ ...CONTRATO, status: "TERMINATED", actualEndDate: "2026-12-04" });
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Finalizar contrato" }));
+    await waitFor(() => expect(mockTerminate).toHaveBeenCalledOnce());
+    await userEvent.click(await screen.findByRole("button", { name: "Contratos" }));
+
+    const actualizado = within((await screen.findByLabelText("Resumen de cobranzas")) as HTMLElement);
+    await waitFor(() => expect(actualizado.queryByText("$ 505.000")).not.toBeInTheDocument());
+    expect(actualizado.getByText(/de \$ 430\.000 emitidos/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Av\. Rivadavia/ })).not.toBeInTheDocument();
   });
 });
 

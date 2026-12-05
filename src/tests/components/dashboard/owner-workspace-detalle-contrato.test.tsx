@@ -394,13 +394,15 @@ describe("documento firmado", () => {
 // --- Finalizar ---
 
 describe("finalizar el contrato", () => {
-  it("advierte que las cuotas futuras impagas se eliminan", async () => {
+  it("dice qué cuotas elimina, cuáles quedan como deuda y cuáles se conservan (ALQ-262)", async () => {
     await abrir();
 
     await userEvent.click(screen.getByRole("button", { name: "Finalizar contrato" }));
 
     const dialogo = screen.getByRole("dialog");
-    expect(within(dialogo).getByText(/no estén pagas se eliminan/)).toBeInTheDocument();
+    expect(within(dialogo).getByText("Se eliminan las cuotas sin pagar que vencen después de esa fecha.")).toBeInTheDocument();
+    expect(within(dialogo).getByText(/Las que vencieron antes quedan como deuda, y las ya cobradas y su historial se conservan\./)).toBeInTheDocument();
+    expect(within(dialogo).queryByText(/no estén pagas/)).not.toBeInTheDocument();
     expect(mockTerminate).not.toHaveBeenCalled();
   });
 
